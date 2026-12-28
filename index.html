@@ -1,520 +1,1427 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CSV Data Profiler — Triissh Bangera</title>
-<meta name="description" content="Profile any CSV entirely in your browser. No upload, no server — your data never leaves your device.">
+<meta name="description" content="Profile any CSV entirely in your browser: distributions, correlations, outliers and a data-quality score. No upload, no server — your data never leaves your device.">
 <style>
-  :root{
-    --bg:#0b0f17; --bg2:#0f1622; --card:#141d2e; --card2:#182338; --line:#24314d;
-    --text:#e8eef8; --muted:#93a4bd; --accent:#38bdf8; --accent2:#818cf8; --good:#34d399;
-    --warn:#fbbf24; --bad:#f87171; --radius:16px;
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:radial-gradient(1000px 500px at 80% -10%,rgba(56,189,248,.14),transparent 60%),radial-gradient(800px 400px at 0% 0%,rgba(129,140,248,.12),transparent 55%),var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
-  .wrap{max-width:1180px;margin:0 auto;padding:32px 20px 64px}
-  header{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin-bottom:22px}
-  h1{font-size:clamp(28px,4.5vw,42px);letter-spacing:-.02em;line-height:1.1}
-  h1 .grad{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
-  .sub{color:var(--muted);margin-top:6px;max-width:620px}
-  .badge{display:inline-flex;align-items:center;gap:8px;background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.4);color:#6ee7b7;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}
-  .card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:18px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
-  h2{font-size:18px;margin-bottom:12px;letter-spacing:-.01em}
-  h2 small{color:var(--muted);font-weight:400;font-size:13px}
-  #drop{border:2px dashed #33507e;border-radius:var(--radius);padding:38px 20px;text-align:center;cursor:pointer;transition:.15s;background:rgba(56,189,248,.04)}
-  #drop:hover,#drop.over{border-color:var(--accent);background:rgba(56,189,248,.1)}
-  #drop .big{font-size:19px;font-weight:700}
-  #drop p{color:var(--muted);font-size:14px;margin-top:4px}
-  .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
-  button{background:linear-gradient(90deg,#0284c7,#6366f1);color:#fff;border:0;padding:10px 18px;border-radius:10px;font-weight:600;font-size:14px;cursor:pointer}
-  button:hover{filter:brightness(1.12)}
-  button.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
-  textarea{width:100%;min-height:92px;margin-top:14px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;resize:vertical}
-  textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
-  select{background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:14px;max-width:100%}
-  label{font-size:13px;color:var(--muted);font-weight:600}
-  .hidden{display:none!important}
-  #error{background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.45);color:#fca5a5;border-radius:10px;padding:12px 14px;margin-top:14px;font-size:14px}
-  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
-  .stat{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:16px}
-  .stat .v{font-size:27px;font-weight:800;letter-spacing:-.02em}
-  .stat .k{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.07em;margin-top:2px}
-  .scorebar{height:10px;background:#1e2a44;border-radius:999px;overflow:hidden;margin-top:8px}
-  .scorebar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--good));transition:width .5s}
-  .note{color:var(--muted);font-size:13.5px;margin-top:12px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
-  .col{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:16px}
-  .col h3{font-size:15px;word-break:break-word;display:flex;justify-content:space-between;gap:8px;align-items:center}
-  .tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:3px 9px;border-radius:999px;white-space:nowrap}
-  .t-numeric{background:rgba(56,189,248,.16);color:#7dd3fc}.t-categorical{background:rgba(129,140,248,.18);color:#a5b4fc}
-  .t-date{background:rgba(52,211,153,.15);color:#6ee7b7}.t-boolean{background:rgba(251,191,36,.15);color:#fcd34d}
-  .t-text{background:rgba(148,163,184,.16);color:#cbd5e1}
-  .kv{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:5px 0;border-bottom:1px solid rgba(36,49,77,.6)}
-  .kv:last-child{border-bottom:0}.kv span{color:var(--muted)}.kv b{font-weight:600;text-align:right;word-break:break-word}
-  .missbar{height:6px;background:#1e2a44;border-radius:999px;overflow:hidden;margin:8px 0 4px}
-  .missbar i{display:block;height:100%;background:var(--warn)}
-  .charts{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-  @media(max-width:820px){.charts{grid-template-columns:1fr}}
-  canvas{width:100%;height:280px;display:block;margin-top:12px}
-  .scroll{overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:10px}
-  table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
-  th,td{padding:8px 12px;border-bottom:1px solid rgba(36,49,77,.7);text-align:left}
-  th{background:#16223a;position:sticky;top:0;font-weight:700}
-  td.miss{color:var(--warn);font-style:italic}
-  .corr td,.corr th{text-align:center}
-  .corr td{font-variant-numeric:tabular-nums;font-weight:600}
-  .legend{display:flex;flex-wrap:wrap;gap:14px;color:var(--muted);font-size:12.5px;margin-top:10px}
-  .sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
-  footer{color:var(--muted);font-size:13px;text-align:center;margin-top:28px}
-  .filemeta{color:var(--muted);font-size:13.5px}
-  .filemeta b{color:var(--text)}
+:root{
+  --bg:#0a0e1a; --bg2:#0e1424; --surface:#121a2e; --surface2:#17223a; --surface3:#1c2a47;
+  --line:#243355; --line-soft:#1b2745;
+  --text:#edf1fb; --muted:#9aa8c7; --faint:#6b7a9e;
+  --violet:#8b7cf6; --indigo:#6366f1; --teal:#2dd4bf; --amber:#fbbf24; --rose:#fb7185; --green:#34d399; --sky:#38bdf8;
+  --grad:linear-gradient(92deg,#8b7cf6,#6366f1 45%,#2dd4bf);
+  --shadow:0 18px 44px -18px rgba(0,0,0,.65);
+  --shadow-sm:0 6px 18px -8px rgba(0,0,0,.55);
+  --radius:16px; --radius-sm:10px;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+html[data-theme="light"]{
+  --bg:#f4f6fc; --bg2:#eceffa; --surface:#ffffff; --surface2:#f7f8fd; --surface3:#eef1fa;
+  --line:#d7def2; --line-soft:#e4e9f7;
+  --text:#17203a; --muted:#55638a; --faint:#8492b8;
+  --shadow:0 18px 40px -20px rgba(50,60,120,.28);
+  --shadow-sm:0 6px 16px -8px rgba(50,60,120,.22);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:
+    radial-gradient(1100px 520px at 85% -8%,rgba(139,124,246,.20),transparent 60%),
+    radial-gradient(900px 460px at -10% 4%,rgba(45,212,191,.13),transparent 55%),
+    radial-gradient(700px 420px at 55% 110%,rgba(99,102,241,.12),transparent 60%),
+    var(--bg);
+  color:var(--text);line-height:1.55;min-height:100vh;-webkit-font-smoothing:antialiased;
+}
+a{color:var(--teal);text-decoration:none}
+a:hover{text-decoration:underline}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:6px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 22px}
+
+/* ---------- header ---------- */
+header.top{
+  position:sticky;top:0;z-index:50;
+  background:color-mix(in srgb,var(--bg) 82%,transparent);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line-soft);
+}
+.top-in{display:flex;align-items:center;gap:18px;height:62px}
+.logo{display:flex;align-items:center;gap:11px;color:var(--text);font-weight:750;letter-spacing:-.01em;font-size:1.02rem}
+.logo:hover{text-decoration:none}
+.logo-mark{width:34px;height:34px;border-radius:10px;background:var(--grad);display:grid;place-items:center;box-shadow:var(--shadow-sm);flex:none}
+.logo small{display:block;font-size:.66rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+nav.main{display:flex;gap:4px;margin-left:auto}
+nav.main a{color:var(--muted);font-size:.9rem;font-weight:600;padding:7px 12px;border-radius:8px}
+nav.main a:hover{color:var(--text);background:var(--surface2);text-decoration:none}
+.icon-btn{
+  width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--surface);
+  color:var(--muted);display:grid;place-items:center;flex:none;transition:.15s;
+}
+.icon-btn:hover{color:var(--text);border-color:var(--violet)}
+.gh-link{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);color:var(--text);
+  font-size:.87rem;font-weight:650;padding:8px 14px;border-radius:10px}
+.gh-link:hover{border-color:var(--violet);text-decoration:none}
+
+/* ---------- hero ---------- */
+.hero{padding:52px 0 34px;display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:.72rem;font-weight:750;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--teal);border:1px solid color-mix(in srgb,var(--teal) 40%,transparent);background:color-mix(in srgb,var(--teal) 9%,transparent);
+  padding:6px 12px;border-radius:999px}
+.eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 4px color-mix(in srgb,var(--teal) 22%,transparent)}
+h1{font-size:clamp(2.1rem,4.6vw,3.35rem);line-height:1.06;letter-spacing:-.028em;font-weight:820;margin:18px 0 14px}
+h1 .grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{color:var(--muted);font-size:1.06rem;max-width:540px}
+.hero-points{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:20px;color:var(--muted);font-size:.9rem}
+.hero-points span{display:inline-flex;align-items:center;gap:7px}
+.hero-points svg{color:var(--teal);flex:none}
+.sample-label{margin-top:28px;font-size:.74rem;font-weight:750;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.sample-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.sample-btn{
+  display:flex;align-items:center;gap:10px;text-align:left;background:var(--surface);border:1px solid var(--line);
+  color:var(--text);border-radius:13px;padding:11px 15px 11px 12px;box-shadow:var(--shadow-sm);transition:.16s;
+}
+.sample-btn:hover{transform:translateY(-2px);border-color:var(--violet)}
+.sample-btn .ic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex:none;color:#fff}
+.sample-btn b{display:block;font-size:.92rem;line-height:1.2}
+.sample-btn small{color:var(--faint);font-size:.76rem}
+
+/* ---------- upload card ---------- */
+.upload-card{background:linear-gradient(180deg,var(--surface2),var(--surface));border:1px solid var(--line);
+  border-radius:20px;box-shadow:var(--shadow);padding:22px;position:relative;overflow:hidden}
+.upload-card::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:var(--grad)}
+.drop{
+  border:1.8px dashed color-mix(in srgb,var(--violet) 55%,var(--line));border-radius:15px;
+  background:color-mix(in srgb,var(--violet) 6%,transparent);
+  padding:30px 20px;text-align:center;transition:.16s;cursor:pointer;
+}
+.drop:hover,.drop.over{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 9%,transparent)}
+.drop .big-ic{width:54px;height:54px;margin:0 auto 12px;border-radius:16px;background:var(--grad);display:grid;place-items:center;color:#fff;box-shadow:var(--shadow-sm)}
+.drop b{font-size:1.02rem}
+.drop p{color:var(--muted);font-size:.88rem;margin-top:3px}
+.drop .browse{color:var(--teal);font-weight:700}
+.or{display:flex;align-items:center;gap:12px;color:var(--faint);font-size:.74rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin:18px 0 12px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+textarea#paste{width:100%;min-height:104px;resize:vertical;background:var(--bg2);border:1px solid var(--line);border-radius:12px;
+  color:var(--text);font-family:var(--mono);font-size:.8rem;padding:12px 14px;line-height:1.5}
+textarea#paste::placeholder{color:var(--faint)}
+.upload-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:11px;padding:10px 18px;font-weight:700;font-size:.92rem;
+  border:1px solid transparent;transition:.15s}
+.btn-primary{background:var(--grad);color:#fff;box-shadow:var(--shadow-sm)}
+.btn-primary:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.btn-ghost{background:var(--surface);border-color:var(--line);color:var(--text)}
+.btn-ghost:hover{border-color:var(--violet)}
+.btn-danger-ghost{background:transparent;border-color:color-mix(in srgb,var(--rose) 45%,transparent);color:var(--rose)}
+.btn-danger-ghost:hover{background:color-mix(in srgb,var(--rose) 10%,transparent)}
+.btn[disabled]{opacity:.5;cursor:not-allowed;transform:none}
+.privacy-note{display:flex;gap:8px;align-items:flex-start;color:var(--faint);font-size:.8rem;margin-top:14px}
+.privacy-note svg{flex:none;margin-top:2px;color:var(--teal)}
+
+/* progress */
+.progress-wrap{display:none;margin-top:16px}
+.progress-wrap.on{display:block}
+.progress-head{display:flex;justify-content:space-between;font-size:.82rem;color:var(--muted);margin-bottom:7px}
+.progress-head b{color:var(--text)}
+.progress-track{height:9px;border-radius:99px;background:var(--surface3);overflow:hidden}
+.progress-fill{height:100%;width:0;border-radius:99px;background:var(--grad);transition:width .28s ease}
+
+/* ---------- sections ---------- */
+section.block{padding:26px 0 6px;scroll-margin-top:80px}
+.sec-head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.sec-head h2{font-size:1.42rem;letter-spacing:-.02em;font-weight:800;display:flex;align-items:center;gap:11px}
+.sec-head h2 .n{font-size:.72rem;font-family:var(--mono);color:var(--teal);border:1px solid color-mix(in srgb,var(--teal) 45%,transparent);
+  border-radius:7px;padding:3px 7px;letter-spacing:.06em}
+.sec-head p{color:var(--muted);font-size:.92rem}
+.sec-head .spacer{flex:1}
+.card{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);box-shadow:var(--shadow-sm)}
+
+/* empty state */
+.empty{border:1.5px dashed var(--line);border-radius:20px;padding:52px 28px;text-align:center;background:color-mix(in srgb,var(--surface) 55%,transparent)}
+.empty .art{display:flex;justify-content:center;gap:7px;align-items:flex-end;height:64px;margin-bottom:18px}
+.empty .art i{width:17px;border-radius:5px 5px 2px 2px;display:block}
+.empty h3{font-size:1.18rem;letter-spacing:-.01em}
+.empty p{color:var(--muted);max-width:460px;margin:7px auto 0;font-size:.94rem}
+
+/* toolbar / dataset bar */
+.dataset-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 20px;margin-top:8px}
+.file-chip{display:flex;align-items:center;gap:12px;min-width:0}
+.file-chip .ic{width:42px;height:42px;border-radius:12px;background:color-mix(in srgb,var(--violet) 16%,transparent);
+  color:var(--violet);display:grid;place-items:center;flex:none}
+.file-chip b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px}
+.file-chip small{color:var(--faint);font-size:.8rem;font-family:var(--mono)}
+.dataset-bar .spacer{flex:1}
+
+/* overview */
+.overview-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:14px}
+.stat-card{padding:18px;position:relative;overflow:hidden}
+.stat-card::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent-c,var(--violet))}
+.stat-card .k{font-size:.7rem;font-weight:750;letter-spacing:.13em;text-transform:uppercase;color:var(--faint)}
+.stat-card .v{font-size:1.72rem;font-weight:820;letter-spacing:-.025em;line-height:1.15;margin-top:5px;font-variant-numeric:tabular-nums}
+.stat-card .s{color:var(--muted);font-size:.8rem;margin-top:2px}
+.score-card{grid-column:span 2;display:flex;align-items:center;gap:18px;padding:18px 20px}
+.score-card::after{display:none}
+.ring{position:relative;width:92px;height:92px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .ring-bg{stroke:var(--surface3)}
+.ring .ring-fg{stroke:url(#ringGrad);stroke-linecap:round;transition:stroke-dashoffset .9s cubic-bezier(.22,1,.36,1)}
+.ring .ring-txt{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring .ring-txt b{font-size:1.5rem;line-height:1;letter-spacing:-.02em}
+.ring .ring-txt small{font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);font-weight:750}
+.score-meta .grade{font-size:1.05rem;font-weight:800}
+.score-meta p{color:var(--muted);font-size:.86rem;margin-top:3px;max-width:300px}
+
+/* preview table */
+.table-scroll{overflow:auto;max-height:460px;border-radius:var(--radius)}
+table.preview{border-collapse:separate;border-spacing:0;width:100%;font-size:.87rem;font-variant-numeric:tabular-nums}
+table.preview th,table.preview td{padding:10px 14px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line-soft);max-width:260px;overflow:hidden;text-overflow:ellipsis}
+table.preview thead th{position:sticky;top:0;z-index:2;background:var(--surface2);border-bottom:1px solid var(--line);vertical-align:top}
+table.preview tbody tr:hover td{background:color-mix(in srgb,var(--violet) 6%,transparent)}
+table.preview td.num{text-align:right;font-family:var(--mono);font-size:.83rem}
+table.preview td.miss{color:var(--rose);font-style:italic;font-size:.8rem}
+.col-name{font-weight:750;display:block}
+.type-badge{display:inline-block;margin-top:4px;font-size:.64rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
+  padding:2px 8px;border-radius:999px}
+.tb-numeric{background:color-mix(in srgb,var(--teal) 16%,transparent);color:var(--teal)}
+.tb-categorical{background:color-mix(in srgb,var(--violet) 18%,transparent);color:var(--violet)}
+.tb-date{background:color-mix(in srgb,var(--amber) 16%,transparent);color:var(--amber)}
+.tb-boolean{background:color-mix(in srgb,var(--sky) 16%,transparent);color:var(--sky)}
+.tb-text{background:color-mix(in srgb,var(--muted) 18%,transparent);color:var(--muted)}
+
+/* column controls */
+.col-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.search-box{position:relative;flex:1;min-width:220px;max-width:380px}
+.search-box svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--faint)}
+.search-box input{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:11px;color:var(--text);
+  padding:10px 14px 10px 38px;font:inherit;font-size:.92rem}
+.search-box input::placeholder{color:var(--faint)}
+.chip{border:1px solid var(--line);background:var(--surface);color:var(--muted);font-weight:650;font-size:.85rem;
+  padding:8px 15px;border-radius:999px;transition:.14s}
+.chip:hover{color:var(--text);border-color:var(--violet)}
+.chip.active{background:var(--grad);color:#fff;border-color:transparent}
+.col-count{color:var(--faint);font-size:.86rem;margin-left:auto}
+
+/* column cards */
+.col-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(315px,1fr));gap:14px}
+.col-card{padding:18px;cursor:pointer;transition:.16s;text-align:left;width:100%;color:var(--text);font:inherit}
+.col-card:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--violet) 55%,var(--line));box-shadow:var(--shadow)}
+.col-card .head{display:flex;align-items:flex-start;gap:10px}
+.col-card h3{font-size:1rem;letter-spacing:-.01em;word-break:break-word;flex:1}
+.col-card .type-badge{margin-top:1px;flex:none}
+.miss-bar{display:block;height:6px;border-radius:99px;background:var(--surface3);overflow:hidden;margin:13px 0 6px}
+.miss-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--teal),#34d399)}
+.miss-bar i.warn{background:linear-gradient(90deg,var(--amber),#f59e0b)}
+.miss-bar i.bad{background:linear-gradient(90deg,var(--rose),#f43f5e)}
+.miss-lbl{display:flex;justify-content:space-between;font-size:.76rem;color:var(--faint)}
+.mini-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:13px}
+.mini-stats div{background:var(--surface2);border:1px solid var(--line-soft);border-radius:9px;padding:7px 9px;min-width:0}
+.mini-stats .k{font-size:.62rem;font-weight:750;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.mini-stats .v{font-weight:750;font-size:.88rem;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.col-card canvas{width:100%;height:86px;display:block;margin-top:14px}
+.top-vals{margin-top:13px;display:grid;gap:6px}
+.top-vals .row{display:grid;grid-template-columns:1fr auto;gap:10px;font-size:.84rem;align-items:center}
+.top-vals .bar{grid-column:1/-1;height:5px;border-radius:99px;background:var(--surface3);overflow:hidden;margin-top:-3px}
+.top-vals .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--indigo));border-radius:99px}
+.top-vals .val{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.top-vals .cnt{color:var(--faint);font-family:var(--mono);font-size:.78rem}
+.inspect-hint{margin-top:13px;font-size:.78rem;color:var(--faint);display:flex;align-items:center;gap:6px}
+.col-card:hover .inspect-hint{color:var(--teal)}
+.no-cols{grid-column:1/-1;text-align:center;color:var(--muted);padding:38px 20px}
+
+/* correlation */
+.corr-scroll{overflow:auto;padding:6px}
+table.corr{border-collapse:separate;border-spacing:3px;font-size:.8rem;margin:0 auto}
+table.corr th{color:var(--muted);font-weight:650;padding:6px 8px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.corr th.row-h{text-align:right}
+table.corr td{width:64px;height:44px;text-align:center;border-radius:8px;font-family:var(--mono);font-size:.78rem;font-weight:650;cursor:default}
+.corr-legend{display:flex;align-items:center;gap:10px;justify-content:center;color:var(--faint);font-size:.78rem;padding:12px 0 16px;flex-wrap:wrap}
+.corr-legend .scale{width:190px;height:9px;border-radius:99px;background:linear-gradient(90deg,#f43f5e,#3a2b4d 48%,#232c4a 52%,#2dd4bf)}
+html[data-theme="light"] .corr-legend .scale{background:linear-gradient(90deg,#f43f5e,#f3e8ee 48%,#e8eef7 52%,#14b8a6)}
+.corr-empty{padding:34px 24px;text-align:center;color:var(--muted)}
+.top-pairs{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.pair-chip{background:var(--surface);border:1px solid var(--line-soft);border-radius:11px;padding:9px 14px;font-size:.86rem;box-shadow:var(--shadow-sm)}
+.pair-chip b{font-family:var(--mono)}
+
+/* quality issues */
+.issues{display:grid;gap:10px}
+.issue{display:flex;gap:14px;align-items:flex-start;padding:15px 18px}
+.issue .sev{flex:none;font-size:.66rem;font-weight:850;letter-spacing:.1em;text-transform:uppercase;padding:4px 10px;border-radius:999px;margin-top:2px}
+.sev-high{background:color-mix(in srgb,var(--rose) 17%,transparent);color:var(--rose)}
+.sev-medium{background:color-mix(in srgb,var(--amber) 17%,transparent);color:var(--amber)}
+.sev-low{background:color-mix(in srgb,var(--sky) 16%,transparent);color:var(--sky)}
+.sev-ok{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)}
+.issue b{display:block;font-size:.95rem}
+.issue p{color:var(--muted);font-size:.88rem;margin-top:1px}
+.issue code{font-family:var(--mono);font-size:.82em;background:var(--surface2);border:1px solid var(--line-soft);padding:1px 6px;border-radius:6px}
+
+/* footer */
+footer{margin-top:64px;border-top:1px solid var(--line-soft);padding:34px 0 44px}
+.foot-in{display:flex;gap:22px;flex-wrap:wrap;align-items:center}
+.foot-in .who b{display:block}
+.foot-in .who span{color:var(--muted);font-size:.88rem}
+.foot-links{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
+.foot-note{width:100%;color:var(--faint);font-size:.8rem}
+
+/* modal drawer */
+.overlay{position:fixed;inset:0;background:rgba(4,7,16,.66);backdrop-filter:blur(4px);z-index:90;opacity:0;pointer-events:none;transition:.2s}
+.overlay.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,94vw);background:var(--bg2);border-left:1px solid var(--line);
+  z-index:95;transform:translateX(105%);transition:transform .28s cubic-bezier(.22,1,.36,1);overflow-y:auto;box-shadow:var(--shadow)}
+.drawer.on{transform:none}
+.drawer-head{position:sticky;top:0;background:color-mix(in srgb,var(--bg2) 90%,transparent);backdrop-filter:blur(10px);
+  padding:20px 24px 14px;border-bottom:1px solid var(--line-soft);display:flex;gap:12px;align-items:flex-start;z-index:2}
+.drawer-head h3{font-size:1.3rem;letter-spacing:-.02em;word-break:break-word;flex:1}
+.drawer-body{padding:20px 24px 34px}
+.drawer-body h4{font-size:.74rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:24px 0 11px}
+.drawer-body h4:first-child{margin-top:0}
+.drawer canvas.big{width:100%;height:210px;display:block;background:var(--surface);border:1px solid var(--line-soft);border-radius:13px;padding:8px}
+table.kv{width:100%;border-collapse:collapse;font-size:.9rem}
+table.kv td{padding:8px 4px;border-bottom:1px solid var(--line-soft)}
+table.kv td:first-child{color:var(--muted)}
+table.kv td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:.86rem}
+.split-bar{display:flex;height:14px;border-radius:8px;overflow:hidden;border:1px solid var(--line-soft)}
+.split-bar i{display:block;height:100%}
+.split-legend{display:flex;gap:18px;flex-wrap:wrap;font-size:.82rem;color:var(--muted);margin-top:9px}
+.split-legend i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:6px}
+.outlier-list{display:flex;flex-wrap:wrap;gap:7px}
+.outlier-list span{font-family:var(--mono);font-size:.8rem;background:color-mix(in srgb,var(--rose) 12%,transparent);
+  color:var(--rose);border:1px solid color-mix(in srgb,var(--rose) 32%,transparent);padding:3px 10px;border-radius:999px}
+.muted-note{color:var(--muted);font-size:.88rem}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,80px);background:var(--surface3);color:var(--text);
+  border:1px solid var(--line);border-radius:12px;padding:12px 20px;font-size:.9rem;font-weight:600;box-shadow:var(--shadow);
+  z-index:120;transition:transform .3s cubic-bezier(.22,1,.36,1);max-width:92vw;text-align:center}
+.toast.on{transform:translate(-50%,0)}
+.toast.err{border-color:color-mix(in srgb,var(--rose) 55%,transparent);color:var(--rose)}
+[hidden]{display:none!important}
+
+@media (max-width:1020px){
+  .hero{grid-template-columns:1fr;gap:30px;padding-top:38px}
+  .overview-grid{grid-template-columns:repeat(3,1fr)}
+  .score-card{grid-column:span 3}
+  nav.main{display:none}
+}
+@media (max-width:620px){
+  .overview-grid{grid-template-columns:repeat(2,1fr)}
+  .score-card{grid-column:span 2}
+  .gh-link span{display:none}
+  .mini-stats{grid-template-columns:repeat(2,1fr)}
+  .foot-links{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="logo" href="#top" aria-label="CSV Data Profiler home">
+      <span class="logo-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="12" width="4" height="8" rx="1.2" fill="#fff" opacity=".75"/><rect x="10" y="7" width="4" height="13" rx="1.2" fill="#fff"/><rect x="17" y="3" width="4" height="17" rx="1.2" fill="#fff" opacity=".9"/></svg>
+      </span>
+      <span>CSV Profiler<small>by Triissh Bangera</small></span>
+    </a>
+    <nav class="main" aria-label="Sections">
+      <a href="#overview">Overview</a>
+      <a href="#preview">Preview</a>
+      <a href="#columns">Columns</a>
+      <a href="#correlations">Correlations</a>
+      <a href="#quality">Quality</a>
+    </nav>
+    <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle light and dark theme" title="Toggle theme">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+    <a class="gh-link" href="https://github.com/TRIISSH/csv-data-profiler" target="_blank" rel="noopener">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55v-2.15c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.72-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 1.28.41.36.78 1.06.78 2.15v3.18c0 .31.21.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+      <span>GitHub</span>
+    </a>
+  </div>
+</header>
+
+<main class="wrap" id="top">
+
+  <!-- HERO + UPLOAD -->
+  <div class="hero">
     <div>
-      <h1>CSV Data <span class="grad">Profiler</span></h1>
-      <p class="sub">Instantly understand any CSV — types, missing values, distributions, correlations and a data-quality score. Built by Triissh Bangera.</p>
-    </div>
-    <span class="badge">🔒 100% client-side · no server upload · your file never leaves this device</span>
-  </header>
-
-  <section class="card">
-    <div id="drop" role="button" tabindex="0" aria-label="Drop a CSV file here or click to choose one">
-      <div class="big">Drag &amp; drop your CSV here</div>
-      <p>or click to pick a file from your device — it is parsed locally in your browser, never uploaded.</p>
-    </div>
-    <input type="file" id="file" accept=".csv,text/csv,text/plain" class="hidden">
-    <div class="row">
-      <button id="sampleBtn" type="button">Load sample dataset</button>
-      <button id="pasteBtn" type="button" class="ghost">Profile pasted CSV ↓</button>
-      <span class="filemeta" id="fileMeta"></span>
-    </div>
-    <textarea id="paste" placeholder="…or paste CSV text here, e.g.&#10;order_date,region,units,revenue&#10;2026-01-04,West,12,18450"></textarea>
-    <div id="error" class="hidden" role="alert"></div>
-  </section>
-
-  <main id="results" class="hidden">
-    <section class="card">
-      <h2>Overview</h2>
-      <div class="stats" id="overview"></div>
-      <p class="note" id="qualityNote"></p>
-    </section>
-
-    <section class="card">
-      <h2>Columns <small>— detected type, completeness and summary statistics</small></h2>
-      <div class="grid" id="columns"></div>
-    </section>
-
-    <section class="card">
-      <h2>Charts</h2>
-      <div class="charts">
-        <div>
-          <label for="histSel">Histogram — numeric column</label><br>
-          <select id="histSel"></select>
-          <canvas id="hist" width="520" height="280"></canvas>
-        </div>
-        <div>
-          <label for="barSel">Top values — categorical column</label><br>
-          <select id="barSel"></select>
-          <canvas id="bar" width="520" height="280"></canvas>
-        </div>
+      <span class="eyebrow"><span class="dot"></span>100% client-side · nothing is uploaded</span>
+      <h1>Know your CSV <span class="grad">before you trust it.</span></h1>
+      <p class="lede">Drop in any CSV and get an instant profile — distributions, missing values, duplicates, outliers, correlations and a data-quality score — computed entirely in your browser.</p>
+      <div class="hero-points">
+        <span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>Auto-detects , ; and tab delimiters</span>
+        <span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>Handles quoted fields &amp; CRLF</span>
+        <span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>Exportable JSON &amp; HTML reports</span>
       </div>
-    </section>
-
-    <section class="card">
-      <h2>Correlation matrix <small>— Pearson r between numeric columns</small></h2>
-      <div id="corr"></div>
-      <div class="legend">
-        <span><i class="sw" style="background:rgba(56,189,248,.85)"></i>strong positive</span>
-        <span><i class="sw" style="background:rgba(248,113,113,.85)"></i>strong negative</span>
-        <span><i class="sw" style="background:#1e2a44"></i>near zero</span>
-        <span>r ranges from −1 to +1; |r| ≥ 0.7 is usually considered strong.</span>
+      <p class="sample-label">No file handy? Try a sample dataset</p>
+      <div class="sample-row">
+        <button class="sample-btn" id="sampleBtn" type="button">
+          <span class="ic" style="background:linear-gradient(135deg,#8b7cf6,#6366f1)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 17l5-6 4 3 6-8"/><path d="M14 6h4v4"/></svg></span>
+          <span><b>Sales orders</b><small>243 orders · 10 columns</small></span>
+        </button>
+        <button class="sample-btn" id="sampleBtn2" type="button">
+          <span class="ic" style="background:linear-gradient(135deg,#2dd4bf,#0d9488)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 9L12 4 2 9l10 5 10-5z"/><path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5"/></svg></span>
+          <span><b>Students</b><small>180 students · 11 columns</small></span>
+        </button>
+        <button class="sample-btn" id="sampleBtn3" type="button">
+          <span class="ic" style="background:linear-gradient(135deg,#fbbf24,#f59e0b)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
+          <span><b>Weather</b><small>210 readings · 8 columns</small></span>
+        </button>
       </div>
+    </div>
+
+    <div class="upload-card">
+      <div class="drop" id="dropZone" role="button" tabindex="0" aria-label="Drop a CSV file here, or activate to choose a file">
+        <div class="big-ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg></div>
+        <b>Drag &amp; drop your CSV here</b>
+        <p>or <span class="browse">browse files</span> · .csv, .tsv, .txt</p>
+      </div>
+      <input type="file" id="fileInput" accept=".csv,.tsv,.txt,text/csv" hidden>
+      <div class="or">or paste CSV text</div>
+      <label for="paste" class="muted-note" style="position:absolute;left:-9999px">Paste CSV text</label>
+      <textarea id="paste" spellcheck="false" placeholder="name,age,city&#10;Asha,29,Pune&#10;Rohan,34,Mumbai&#10;Meera,,Delhi"></textarea>
+      <div class="upload-actions">
+        <button class="btn btn-primary" id="pasteBtn" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 3l14 9-14 9V3z"/></svg>
+          Profile pasted CSV
+        </button>
+        <button class="btn btn-ghost" id="clearBtn" type="button" hidden>Clear / reset</button>
+      </div>
+      <div class="progress-wrap" id="progressWrap" aria-live="polite">
+        <div class="progress-head"><span id="progressLabel">Profiling…</span><b id="progressPct">0%</b></div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+      <p class="privacy-note">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
+        <span>Your file is parsed locally with JavaScript. Nothing is sent to a server, stored, or tracked.</span>
+      </p>
+    </div>
+  </div>
+
+  <!-- EMPTY STATE -->
+  <div class="empty" id="emptyState">
+    <div class="art" aria-hidden="true">
+      <i style="height:26px;background:#6366f1;opacity:.55"></i>
+      <i style="height:44px;background:#8b7cf6;opacity:.75"></i>
+      <i style="height:60px;background:linear-gradient(180deg,#2dd4bf,#0d9488)"></i>
+      <i style="height:38px;background:#fbbf24;opacity:.85"></i>
+      <i style="height:52px;background:#8b7cf6"></i>
+      <i style="height:30px;background:#38bdf8;opacity:.7"></i>
+      <i style="height:46px;background:#6366f1;opacity:.8"></i>
+    </div>
+    <h3>Your profile will appear here</h3>
+    <p>Load a file, paste some CSV, or start with a sample dataset above. You’ll get an overview, per-column distributions, a correlation heatmap and a data-quality report.</p>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results" hidden>
+    <div class="card dataset-bar">
+      <div class="file-chip">
+        <span class="ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
+        <span><b id="datasetName">dataset.csv</b><small id="datasetMeta"></small></span>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn btn-ghost" id="exportJsonBtn" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/></svg>
+        JSON report
+      </button>
+      <button class="btn btn-ghost" id="exportHtmlBtn" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/></svg>
+        HTML report
+      </button>
+      <button class="btn btn-danger-ghost" id="clearBtn2" type="button">Clear</button>
+    </div>
+
+    <section class="block" id="overview">
+      <div class="sec-head"><h2><span class="n">01</span>Overview</h2><p>The shape and health of your dataset at a glance.</p></div>
+      <div class="overview-grid" id="overviewGrid"></div>
     </section>
 
-    <section class="card">
-      <h2>Data preview <small>— first 10 rows</small></h2>
-      <div class="scroll" id="preview"></div>
+    <section class="block" id="preview">
+      <div class="sec-head"><h2><span class="n">02</span>Preview</h2><p id="previewNote">First 10 rows, with inferred column types.</p></div>
+      <div class="card table-scroll"><table class="preview" id="previewTable"></table></div>
     </section>
-  </main>
 
-  <footer>CSV Data Profiler · Triissh Bangera · Pure HTML/CSS/JavaScript — no libraries, no tracking, no uploads.</footer>
-</div>
+    <section class="block" id="columns">
+      <div class="sec-head"><h2><span class="n">03</span>Columns</h2><p>Click any card for the full distribution, statistics and outliers.</p></div>
+      <div class="col-controls">
+        <div class="search-box">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input type="search" id="colSearch" placeholder="Search columns…" aria-label="Search columns">
+        </div>
+        <div id="typeChips" role="group" aria-label="Filter by column type"></div>
+        <span class="col-count" id="colCount"></span>
+      </div>
+      <div class="col-grid" id="colGrid"></div>
+    </section>
+
+    <section class="block" id="correlations">
+      <div class="sec-head"><h2><span class="n">04</span>Correlations</h2><p>Pearson correlation between numeric columns. Hover a cell for the exact value.</p></div>
+      <div class="card" id="corrCard"></div>
+      <div class="top-pairs" id="topPairs"></div>
+    </section>
+
+    <section class="block" id="quality">
+      <div class="sec-head"><h2><span class="n">05</span>Data-quality issues</h2><p id="qualityNote"></p></div>
+      <div class="issues" id="issuesList"></div>
+    </section>
+  </div>
+
+</main>
+
+<footer>
+  <div class="wrap foot-in">
+    <div class="who">
+      <b>CSV Data Profiler</b>
+      <span>Built by Triissh Bangera · vanilla JavaScript, no libraries, no tracking.</span>
+    </div>
+    <div class="foot-links">
+      <a class="gh-link" href="https://github.com/TRIISSH/csv-data-profiler" target="_blank" rel="noopener">GitHub repository</a>
+      <a class="gh-link" href="https://csv-data-profiler-triisshs-projects.vercel.app" target="_blank" rel="noopener">Live app</a>
+    </div>
+    <p class="foot-note">Profiling runs entirely in your browser — files are never uploaded. Sample datasets are generated locally and are illustrative only.</p>
+  </div>
+</footer>
+
+<!-- column detail drawer -->
+<div class="overlay" id="overlay"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true">
+  <div class="drawer-head">
+    <div style="flex:1;min-width:0">
+      <h3 id="drawerTitle">Column</h3>
+      <span class="type-badge" id="drawerBadge"></span>
+    </div>
+    <button class="icon-btn" id="drawerClose" type="button" aria-label="Close column details">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 "use strict";
-/* ---------- helpers ---------- */
+/* ============================================================
+   CSV Data Profiler — Triissh Bangera
+   Pure client-side: parser, statistics, charts, exports.
+   ============================================================ */
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const inFmt = new Intl.NumberFormat("en-IN", {maximumFractionDigits: 2});
-const inCompact = new Intl.NumberFormat("en-IN", {notation: "compact", maximumFractionDigits: 1});
-function fmt(n){
-  if (n === null || n === undefined || !isFinite(n)) return "—";
-  return Math.abs(n) >= 100000 ? inCompact.format(n) + " (" + inFmt.format(n) + ")" : inFmt.format(n);
-}
-function fmtShort(n){
-  if (!isFinite(n)) return "—";
-  return Math.abs(n) >= 10000 ? inCompact.format(n) : inFmt.format(Math.round(n * 100) / 100);
-}
-const pct = (a, b) => b === 0 ? 0 : (a / b) * 100;
+const MISSING = new Set(["", "na", "n/a", "null", "nil", "none", "nan", "-", "--", "?"]);
+const isMissing = v => v === null || v === undefined || MISSING.has(String(v).trim().toLowerCase());
 
-/* ---------- robust CSV parser: quotes, commas/newlines in quotes, CRLF, "" escapes ---------- */
+function fmtNum(n, digits){
+  if (n === null || n === undefined || !isFinite(n)) return "—";
+  const d = digits !== undefined ? digits : (Math.abs(n) >= 1000 ? 0 : Math.abs(n) >= 100 ? 1 : 2);
+  return n.toLocaleString("en-IN", {minimumFractionDigits:0, maximumFractionDigits:d});
+}
+function fmtInt(n){ return Math.round(n).toLocaleString("en-IN"); }
+function fmtBytes(b){
+  if (b < 1024) return b + " B";
+  if (b < 1024*1024) return (b/1024).toFixed(1) + " KB";
+  return (b/1024/1024).toFixed(2) + " MB";
+}
+function fmtCell(v){
+  if (isMissing(v)) return "∅ missing";
+  const s = String(v);
+  return s.length > 42 ? s.slice(0,42) + "…" : s;
+}
+
+/* ---------------- CSV parser ---------------- */
+function detectDelimiter(text){
+  const firstLine = (text.split(/\r\n|\r|\n/).find(l => l.trim() !== "") || "");
+  const counts = {",":0, ";":0, "\t":0};
+  let inQ = false;
+  for (const ch of firstLine){
+    if (ch === '"') inQ = !inQ;
+    else if (!inQ && ch in counts) counts[ch]++;
+  }
+  let best = ",", bestN = -1;
+  for (const d of [",", ";", "\t"]) if (counts[d] > bestN){ best = d; bestN = counts[d]; }
+  return best;
+}
 function parseCSV(text){
-  if (typeof text !== "string") return [];
-  text = text.replace(/^\uFEFF/, "");                 // strip BOM
-  const rows = []; let row = [], field = "", inQuotes = false;
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1); // strip BOM
+  const delim = detectDelimiter(text);
+  const rows = [];
+  let row = [], field = "", inQuotes = false;
   for (let i = 0; i < text.length; i++){
-    const c = text[i], next = text[i + 1];
+    const ch = text[i], next = text[i+1];
     if (inQuotes){
-      if (c === '"' && next === '"'){ field += '"'; i++; }
-      else if (c === '"'){ inQuotes = false; }
-      else field += c;
-    } else if (c === '"' && field === ""){
+      if (ch === '"' && next === '"'){ field += '"'; i++; }
+      else if (ch === '"'){ inQuotes = false; }
+      else field += ch;
+    } else if (ch === '"' && field === ""){
       inQuotes = true;
-    } else if (c === ","){
+    } else if (ch === delim){
       row.push(field); field = "";
-    } else if (c === "\r" || c === "\n"){
-      if (c === "\r" && next === "\n") i++;
-      row.push(field); field = ""; rows.push(row); row = [];
-    } else field += c;
+    } else if (ch === "\r" || ch === "\n"){
+      if (ch === "\r" && next === "\n") i++;
+      row.push(field); field = "";
+      rows.push(row); row = [];
+    } else field += ch;
   }
   if (field !== "" || row.length){ row.push(field); rows.push(row); }
-  return rows.filter(r => !(r.length === 1 && r[0].trim() === ""));
+  const clean = rows.filter(r => r.some(c => String(c).trim() !== ""));
+  if (!clean.length) throw new Error("No data found — the CSV appears to be empty.");
+  let headers = clean[0].map((h, i) => {
+    const name = String(h).trim() || ("column_" + (i+1));
+    return name;
+  });
+  // de-duplicate header names
+  const seen = {};
+  headers = headers.map(h => { seen[h] = (seen[h]||0)+1; return seen[h] > 1 ? h + "_" + seen[h] : h; });
+  const width = headers.length;
+  const data = clean.slice(1).map(r => {
+    const out = r.slice(0, width).map(c => String(c).trim());
+    while (out.length < width) out.push("");
+    return out;
+  });
+  if (!data.length) throw new Error("Found a header row but no data rows.");
+  return {headers, rows: data, delimiter: delim};
 }
 
-/* ---------- type detection ---------- */
-const BOOLS = new Set(["true","false","yes","no","y","n"]);
-function isNumber(v){ return v.trim() !== "" && isFinite(Number(v.replace(/,/g, ""))); }
-function toNumber(v){ return Number(String(v).replace(/,/g, "")); }
-function isDate(v){
-  const s = v.trim();
-  if (!/^\d{4}[-/]\d{1,2}[-/]\d{1,2}([ T]\d{1,2}:\d{2}(:\d{2})?)?$/.test(s) &&
-      !/^\d{1,2}[-/]\d{1,2}[-/]\d{2,4}$/.test(s)) return false;
-  return !isNaN(Date.parse(s.replace(/\//g, "-")));
+/* ---------------- type inference + statistics ---------------- */
+const DATE_RE = /^(\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{4}-\d{2}-\d{2}[T ].*)$/;
+function isNumericStr(s){
+  if (s === "") return false;
+  const cleaned = s.replace(/^[₹$€£]\s?/, "").replace(/%$/, "").replace(/,/g, "");
+  return cleaned.trim() !== "" && isFinite(Number(cleaned));
 }
-function classify(values){
-  const n = values.length;
-  if (n === 0) return {type: "text", consistency: 1};
-  const num = values.filter(isNumber).length;
-  const dat = values.filter(v => !isNumber(v) && isDate(v)).length;
-  const boo = values.filter(v => BOOLS.has(v.trim().toLowerCase())).length;
-  const unique = new Set(values).size;
-  if (num / n >= 0.8) return {type: "numeric", consistency: num / n};
-  if (dat / n >= 0.8) return {type: "date", consistency: dat / n};
-  if (boo / n >= 0.8 && unique <= 4) return {type: "boolean", consistency: boo / n};
-  if (unique <= 20 || unique / n <= 0.5) return {type: "categorical", consistency: 1};
-  return {type: "text", consistency: 1};
+function toNumber(s){
+  return Number(String(s).replace(/^[₹$€£]\s?/, "").replace(/%$/, "").replace(/,/g, ""));
 }
-
-/* ---------- statistics ---------- */
 function quantile(sorted, q){
-  if (!sorted.length) return NaN;
+  if (!sorted.length) return null;
   const pos = (sorted.length - 1) * q, base = Math.floor(pos), rest = pos - base;
-  return sorted[base + 1] !== undefined ? sorted[base] + rest * (sorted[base + 1] - sorted[base]) : sorted[base];
+  return sorted[base+1] !== undefined ? sorted[base] + rest * (sorted[base+1] - sorted[base]) : sorted[base];
 }
-function numericStats(nums){
-  const s = [...nums].sort((a, b) => a - b);
-  const mean = nums.reduce((a, b) => a + b, 0) / nums.length;
-  const variance = nums.length > 1
-    ? nums.reduce((a, b) => a + (b - mean) ** 2, 0) / (nums.length - 1) : 0;
-  return {mean, median: quantile(s, .5), min: s[0], max: s[s.length - 1],
-          std: Math.sqrt(variance), q1: quantile(s, .25), q3: quantile(s, .75), sorted: s};
-}
-function topValues(values, k){
+function profileColumn(name, values){
+  const total = values.length;
+  const present = values.filter(v => !isMissing(v));
+  const missing = total - present.length;
   const counts = new Map();
-  values.forEach(v => counts.set(v, (counts.get(v) || 0) + 1));
-  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, k);
+  for (const v of present) counts.set(v, (counts.get(v)||0) + 1);
+  const unique = counts.size;
+  const topValues = [...counts.entries()].sort((a,b) => b[1]-a[1]).slice(0,8)
+    .map(([value,count]) => ({value, count, pct: present.length ? count/present.length*100 : 0}));
+
+  let numCount = 0, dateCount = 0, boolCount = 0;
+  for (const v of present){
+    if (isNumericStr(v)) numCount++;
+    else if (DATE_RE.test(v) && !isNaN(Date.parse(v))) dateCount++;
+    else if (/^(true|false|yes|no)$/i.test(v)) boolCount++;
+  }
+  const n = present.length || 1;
+  let type;
+  if (numCount / n >= 0.9) type = "numeric";
+  else if (dateCount / n >= 0.9) type = "date";
+  else if (boolCount / n >= 0.9) type = "boolean";
+  else if (unique <= Math.min(30, Math.max(2, total * 0.2))) type = "categorical";
+  else type = "text";
+  const mixed = numCount > 0 && numCount / n > 0.15 && numCount / n < 0.9;
+
+  const col = {
+    name, type, mixed, total, missing,
+    missingPct: total ? missing/total*100 : 0,
+    present: present.length, unique,
+    uniquePct: total ? unique/total*100 : 0,
+    topValues, numericRatio: numCount/n,
+    stats: null, outliers: [], histogram: null
+  };
+
+  if (type === "numeric"){
+    const nums = present.filter(isNumericStr).map(toNumber).sort((a,b) => a-b);
+    const mean = nums.reduce((s,x) => s+x, 0) / nums.length;
+    const variance = nums.reduce((s,x) => s + (x-mean)*(x-mean), 0) / nums.length;
+    const q1 = quantile(nums, .25), median = quantile(nums, .5), q3 = quantile(nums, .75);
+    const iqr = q3 - q1, lo = q1 - 1.5*iqr, hi = q3 + 1.5*iqr;
+    const outlierVals = nums.filter(x => x < lo || x > hi);
+    col.stats = {
+      count: nums.length, min: nums[0], max: nums[nums.length-1],
+      mean, median, std: Math.sqrt(variance), q1, q3, iqr,
+      sum: nums.reduce((s,x) => s+x, 0),
+      zeros: nums.filter(x => x === 0).length,
+      negatives: nums.filter(x => x < 0).length,
+      outlierCount: outlierVals.length,
+      outlierPct: nums.length ? outlierVals.length/nums.length*100 : 0,
+      lowerFence: lo, upperFence: hi
+    };
+    col.outliers = [...new Set(outlierVals)].slice(0, 40);
+    col.nums = nums;
+    // histogram bins (Sturges-ish, capped)
+    const binCount = Math.max(5, Math.min(18, Math.ceil(Math.sqrt(nums.length))));
+    const min = nums[0], max = nums[nums.length-1], span = (max - min) || 1;
+    const bins = new Array(binCount).fill(0);
+    for (const x of nums){
+      let idx = Math.floor((x - min) / span * binCount);
+      if (idx >= binCount) idx = binCount - 1;
+      bins[idx]++;
+    }
+    col.histogram = bins.map((count,i) => ({
+      from: min + span*i/binCount, to: min + span*(i+1)/binCount, count
+    }));
+  }
+  if (type === "date"){
+    const times = present.map(v => Date.parse(v)).filter(t => !isNaN(t)).sort((a,b) => a-b);
+    if (times.length) col.dateRange = {
+      min: new Date(times[0]).toISOString().slice(0,10),
+      max: new Date(times[times.length-1]).toISOString().slice(0,10)
+    };
+  }
+  return col;
 }
 function pearson(xs, ys){
-  const pairs = [];
-  for (let i = 0; i < xs.length; i++)
-    if (isFinite(xs[i]) && isFinite(ys[i])) pairs.push([xs[i], ys[i]]);
-  if (pairs.length < 3) return NaN;
-  const mx = pairs.reduce((a, p) => a + p[0], 0) / pairs.length;
-  const my = pairs.reduce((a, p) => a + p[1], 0) / pairs.length;
+  const n = xs.length;
+  if (n < 3) return null;
+  const mx = xs.reduce((s,x)=>s+x,0)/n, my = ys.reduce((s,y)=>s+y,0)/n;
   let num = 0, dx = 0, dy = 0;
-  pairs.forEach(([x, y]) => { num += (x - mx) * (y - my); dx += (x - mx) ** 2; dy += (y - my) ** 2; });
-  return (dx === 0 || dy === 0) ? NaN : num / Math.sqrt(dx * dy);
+  for (let i = 0; i < n; i++){
+    num += (xs[i]-mx)*(ys[i]-my); dx += (xs[i]-mx)**2; dy += (ys[i]-my)**2;
+  }
+  if (!dx || !dy) return null;
+  return num / Math.sqrt(dx*dy);
 }
+function profileDataset(parsed, sourceName, rawBytes){
+  const {headers, rows, delimiter} = parsed;
+  const columns = headers.map((h, i) => profileColumn(h, rows.map(r => r[i])));
+  const rowKeys = new Map();
+  for (const r of rows){
+    const k = r.join("\u0001");
+    rowKeys.set(k, (rowKeys.get(k)||0) + 1);
+  }
+  let duplicateRows = 0;
+  for (const c of rowKeys.values()) if (c > 1) duplicateRows += c - 1;
+  const totalCells = rows.length * headers.length;
+  const missingCells = columns.reduce((s,c) => s + c.missing, 0);
 
-/* ---------- profiling ---------- */
-let current = null; // {headers, rows, cols}
-function profile(text, sourceName){
-  const err = $("error"); err.classList.add("hidden");
-  const parsed = parseCSV(text);
-  if (!parsed.length){ showError("That looks empty — no rows found. Try the sample dataset or paste some CSV."); return; }
-  const headers = parsed[0].map((h, i) => h.trim() === "" ? "column_" + (i + 1) : h.trim());
-  const width = headers.length;
-  let rows = parsed.slice(1).map(r => {
-    const out = r.slice(0, width);
-    while (out.length < width) out.push("");
-    return out.map(v => v.trim());
-  });
-  if (!rows.length){ showError("Found a header row but no data rows underneath it."); return; }
-
-  const cols = headers.map((name, i) => {
-    const raw = rows.map(r => r[i]);
-    const present = raw.filter(v => v !== "");
-    const missing = raw.length - present.length;
-    const {type, consistency} = classify(present);
-    const col = {name, index: i, type, consistency, missing,
-                 missingPct: pct(missing, raw.length),
-                 unique: new Set(present).size, present};
-    if (type === "numeric"){
-      col.nums = raw.map(v => v === "" || !isNumber(v) ? NaN : toNumber(v));
-      col.stats = numericStats(col.nums.filter(isFinite));
+  // correlations (pairwise-complete)
+  const numericIdx = columns.map((c,i) => c.type === "numeric" ? i : -1).filter(i => i >= 0);
+  const corr = numericIdx.map(i => numericIdx.map(j => {
+    if (i === j) return 1;
+    const xs = [], ys = [];
+    for (const r of rows){
+      if (isNumericStr(r[i]) && isNumericStr(r[j])){ xs.push(toNumber(r[i])); ys.push(toNumber(r[j])); }
     }
-    if (type === "categorical" || type === "boolean" || type === "text") col.top = topValues(present, 5);
-    if (type === "date"){
-      const times = present.map(v => Date.parse(v.replace(/\//g, "-"))).filter(isFinite);
-      col.minDate = new Date(Math.min(...times)); col.maxDate = new Date(Math.max(...times));
+    return pearson(xs, ys);
+  }));
+
+  // quality issues + score
+  const issues = [];
+  let score = 100;
+  const missingPct = totalCells ? missingCells/totalCells*100 : 0;
+  score -= Math.min(35, missingPct * 1.6);
+  const dupPct = rows.length ? duplicateRows/rows.length*100 : 0;
+  score -= Math.min(15, dupPct * 1.2);
+  for (const c of columns){
+    if (c.missingPct >= 50){
+      issues.push({sev:"high", title:`“${c.name}” is mostly empty`, detail:`${fmtNum(c.missingPct,1)}% of values are missing (${fmtInt(c.missing)} of ${fmtInt(c.total)}). Consider dropping the column or investigating the source.`});
+      score -= 6;
+    } else if (c.missingPct >= 20){
+      issues.push({sev:"medium", title:`“${c.name}” has substantial missing data`, detail:`${fmtNum(c.missingPct,1)}% missing (${fmtInt(c.missing)} values). Imputation or filtering will be needed before modelling.`});
+      score -= 3;
+    } else if (c.missingPct > 0){
+      issues.push({sev:"low", title:`“${c.name}” has a few missing values`, detail:`${fmtNum(c.missingPct,1)}% missing (${fmtInt(c.missing)} of ${fmtInt(c.total)}).`});
+      score -= 0.7;
     }
-    return col;
-  });
-
-  const totalCells = rows.length * width;
-  const missingCells = cols.reduce((a, c) => a + c.missing, 0);
-  const seen = new Set(); let dupes = 0;
-  rows.forEach(r => { const k = r.join("\u0001"); if (seen.has(k)) dupes++; else seen.add(k); });
-  const avgConsistency = cols.reduce((a, c) => a + c.consistency, 0) / cols.length;
-  const missingPct = pct(missingCells, totalCells), dupePct = pct(dupes, rows.length);
-  const score = Math.max(0, Math.min(100, Math.round(
-    100 - missingPct * 0.6 - dupePct * 0.3 - (1 - avgConsistency) * 100 * 0.5)));
-
-  current = {headers, rows, cols};
-  $("fileMeta").innerHTML = sourceName ? "Profiling <b>" + esc(sourceName) + "</b>" : "";
-  renderOverview(rows.length, width, missingPct, missingCells, dupes, dupePct, score, avgConsistency);
-  renderColumns(cols);
-  renderSelectors(cols);
-  renderCorrelation(cols);
-  renderPreview(headers, rows);
-  $("results").classList.remove("hidden");
-  $("results").scrollIntoView({behavior: "smooth", block: "start"});
-}
-function showError(msg){
-  const err = $("error"); err.textContent = msg; err.classList.remove("hidden");
-  $("results").classList.add("hidden");
-}
-function renderOverview(nRows, nCols, missingPct, missingCells, dupes, dupePct, score, consistency){
-  const colour = score >= 85 ? "var(--good)" : score >= 65 ? "var(--warn)" : "var(--bad)";
-  $("overview").innerHTML =
-    stat(fmt(nRows), "Rows") + stat(fmt(nCols), "Columns") +
-    stat(missingPct.toFixed(1) + "%", "Missing cells (" + fmt(missingCells) + ")") +
-    stat(fmt(dupes), "Duplicate rows (" + dupePct.toFixed(1) + "%)") +
-    '<div class="stat"><div class="v" style="color:' + colour + '">' + score + '<span style="font-size:15px;color:var(--muted)"> / 100</span></div>' +
-    '<div class="k">Data-quality score</div><div class="scorebar"><i style="width:' + score + '%"></i></div></div>';
-  $("qualityNote").textContent =
-    "How the score works: start at 100, subtract 0.6 × missing-cell % (" + missingPct.toFixed(1) + "%), " +
-    "0.3 × duplicate-row % (" + dupePct.toFixed(1) + "%), and up to 50 points for type inconsistency " +
-    "(values that don't match their column's detected type — average consistency here is " +
-    (consistency * 100).toFixed(1) + "%). " +
-    (score >= 85 ? "This dataset looks clean and analysis-ready." :
-     score >= 65 ? "Usable, but worth cleaning the gaps flagged below first." :
-                   "Needs cleaning before analysis — check the columns with high missing % below.");
-  function stat(v, k){ return '<div class="stat"><div class="v">' + v + '</div><div class="k">' + k + "</div></div>"; }
-}
-function renderColumns(cols){
-  $("columns").innerHTML = cols.map(c => {
-    let body =
-      kv("Missing", fmt(c.missing) + " (" + c.missingPct.toFixed(1) + "%)") +
-      kv("Unique values", fmt(c.unique));
-    if (c.type === "numeric" && c.stats){
-      const s = c.stats;
-      body += kv("Mean", fmt(s.mean)) + kv("Median", fmt(s.median)) +
-              kv("Min", fmt(s.min)) + kv("Max", fmt(s.max)) +
-              kv("Std dev", fmt(s.std)) + kv("Q1 – Q3", fmtShort(s.q1) + " – " + fmtShort(s.q3));
-    } else if (c.type === "date" && c.minDate){
-      const f = d => d.toISOString().slice(0, 10);
-      body += kv("Earliest", f(c.minDate)) + kv("Latest", f(c.maxDate)) +
-              kv("Span (days)", fmt(Math.round((c.maxDate - c.minDate) / 86400000)));
-    } else if (c.top){
-      body += c.top.map(([v, n]) => kv(esc(v === "" ? "(blank)" : v), fmt(n) + " · " + pct(n, c.present.length).toFixed(1) + "%")).join("");
+    if (c.unique === 1 && c.present > 0){
+      issues.push({sev:"medium", title:`“${c.name}” is a constant column`, detail:`Every present value is “${c.topValues[0] ? c.topValues[0].value : ""}”. It carries no information and can usually be dropped.`});
+      score -= 3;
     }
-    return '<div class="col"><h3>' + esc(c.name) +
-      '<span class="tag t-' + c.type + '">' + c.type + "</span></h3>" +
-      '<div class="missbar" title="Missing share"><i style="width:' + c.missingPct.toFixed(1) + '%"></i></div>' + body + "</div>";
-  }).join("");
-  function kv(k, v){ return '<div class="kv"><span>' + k + "</span><b>" + v + "</b></div>"; }
+    if (c.mixed){
+      issues.push({sev:"high", title:`“${c.name}” mixes numbers and text`, detail:`Only ${fmtNum(c.numericRatio*100,0)}% of values parse as numbers. Check for units, codes or typos mixed into a numeric field.`});
+      score -= 5;
+    }
+    if (c.type === "numeric" && c.stats && c.stats.outlierPct >= 5){
+      issues.push({sev: c.stats.outlierPct >= 10 ? "high" : "medium",
+        title:`“${c.name}” has many outliers`,
+        detail:`${fmtInt(c.stats.outlierCount)} values (${fmtNum(c.stats.outlierPct,1)}%) fall outside the IQR fences [${fmtNum(c.stats.lowerFence)}, ${fmtNum(c.stats.upperFence)}]. Verify whether these are genuine extremes or data errors.`});
+      score -= c.stats.outlierPct >= 10 ? 4 : 2;
+    } else if (c.type === "numeric" && c.stats && c.stats.outlierCount > 0){
+      issues.push({sev:"low", title:`“${c.name}” has ${fmtInt(c.stats.outlierCount)} outlier${c.stats.outlierCount>1?"s":""}`,
+        detail:`Values outside [${fmtNum(c.stats.lowerFence)}, ${fmtNum(c.stats.upperFence)}] by the 1.5×IQR rule.`});
+      score -= 0.5;
+    }
+    if ((c.type === "categorical" || c.type === "text") && c.uniquePct >= 90 && rows.length >= 30){
+      issues.push({sev:"low", title:`“${c.name}” is high-cardinality`, detail:`${fmtInt(c.unique)} distinct values in ${fmtInt(c.total)} rows (${fmtNum(c.uniquePct,0)}%). Likely an ID or free-text field — avoid one-hot encoding it.`});
+      score -= 1;
+    }
+    if (c.type === "categorical" && c.topValues.length && c.topValues[0].pct >= 90 && c.unique > 1){
+      issues.push({sev:"medium", title:`“${c.name}” is heavily imbalanced`, detail:`“${c.topValues[0].value}” accounts for ${fmtNum(c.topValues[0].pct,1)}% of values. Models may learn to ignore the minority classes.`});
+      score -= 2;
+    }
+  }
+  if (duplicateRows > 0){
+    issues.push({sev: dupPct >= 10 ? "high" : dupPct >= 2 ? "medium" : "low",
+      title:`${fmtInt(duplicateRows)} duplicate row${duplicateRows>1?"s":""} found`,
+      detail:`${fmtNum(dupPct,1)}% of rows are exact copies of another row. De-duplicate before aggregating to avoid double-counting.`});
+  }
+  const sevRank = {high:0, medium:1, low:2};
+  issues.sort((a,b) => sevRank[a.sev] - sevRank[b.sev]);
+  score = Math.max(0, Math.min(100, Math.round(score)));
+  const grade = score >= 90 ? "A" : score >= 80 ? "B" : score >= 65 ? "C" : score >= 50 ? "D" : "F";
+  const gradeText = {A:"Excellent — analysis-ready", B:"Good — minor cleaning needed", C:"Fair — clean before modelling",
+                     D:"Poor — significant issues to fix", F:"Critical — do not trust yet"}[grade];
+
+  return {
+    name: sourceName, headers, rows, delimiter, columns,
+    rowCount: rows.length, colCount: headers.length,
+    missingCells, totalCells, missingPct, duplicateRows, dupPct,
+    bytes: rawBytes, numericIdx, corr, issues, score, grade, gradeText,
+    profiledAt: new Date().toISOString()
+  };
 }
 
-/* ---------- charts (hand-rolled canvas) ---------- */
-function setupCanvas(cv){
+/* ---------------- state ---------------- */
+let current = null;
+let colFilter = {q:"", type:"all"};
+
+/* ---------------- charts (canvas) ---------------- */
+function cssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function setupCanvas(canvas){
   const dpr = window.devicePixelRatio || 1;
-  const w = cv.clientWidth || 520, h = 280;
-  cv.width = w * dpr; cv.height = h * dpr;
-  const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
-  ctx.clearRect(0, 0, w, h);
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return null;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr,0,0,dpr,0,0);
   return {ctx, w, h};
 }
-function emptyChart(cv, msg){
-  const {ctx, w, h} = setupCanvas(cv);
-  ctx.fillStyle = "#93a4bd"; ctx.font = "14px system-ui"; ctx.textAlign = "center";
-  ctx.fillText(msg, w / 2, h / 2);
-}
-function drawHistogram(col){
-  const cv = $("hist");
-  if (!col || !col.stats){ emptyChart(cv, "No numeric column to plot."); return; }
-  const nums = col.nums.filter(isFinite);
-  const {ctx, w, h} = setupCanvas(cv);
-  const padL = 46, padR = 12, padT = 16, padB = 38, pw = w - padL - padR, ph = h - padT - padB;
-  let min = col.stats.min, max = col.stats.max;
-  if (min === max){ min -= 0.5; max += 0.5; }
-  const bins = Math.min(12, Math.max(5, Math.ceil(Math.sqrt(nums.length))));
-  const counts = new Array(bins).fill(0), step = (max - min) / bins;
-  nums.forEach(v => counts[Math.min(bins - 1, Math.floor((v - min) / step))]++);
-  const peak = Math.max(...counts, 1);
-  ctx.strokeStyle = "#24314d"; ctx.fillStyle = "#93a4bd"; ctx.font = "11px system-ui";
-  for (let g = 0; g <= 4; g++){
-    const y = padT + ph - (ph * g / 4);
-    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + pw, y); ctx.stroke();
-    ctx.textAlign = "right"; ctx.fillText(fmtShort(peak * g / 4), padL - 6, y + 4);
+function drawHistogram(canvas, col, big){
+  const s = setupCanvas(canvas); if (!s) return;
+  const {ctx, w, h} = s;
+  const bins = col.histogram; if (!bins) return;
+  const padB = big ? 26 : 16, padT = 8, padX = big ? 10 : 2;
+  const maxC = Math.max(...bins.map(b => b.count), 1);
+  const bw = (w - padX*2) / bins.length;
+  const grad = ctx.createLinearGradient(0, padT, 0, h - padB);
+  grad.addColorStop(0, "#8b7cf6"); grad.addColorStop(1, "#2dd4bf");
+  ctx.fillStyle = grad;
+  bins.forEach((b, i) => {
+    const bh = Math.max(2, (h - padB - padT) * b.count / maxC);
+    const x = padX + i*bw + 1.5, y = h - padB - bh;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, Math.max(2, bw-3), bh, [3,3,0,0]);
+    else ctx.rect(x, y, Math.max(2, bw-3), bh);
+    ctx.fill();
+  });
+  // mean marker
+  if (col.stats){
+    const min = bins[0].from, max = bins[bins.length-1].to, span = (max-min) || 1;
+    const mx = padX + (col.stats.mean - min)/span * (w - padX*2);
+    ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 1.8; ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(mx, padT); ctx.lineTo(mx, h - padB); ctx.stroke();
+    ctx.setLineDash([]);
+    if (big){
+      const label = "mean " + fmtNum(col.stats.mean);
+      ctx.font = "600 11px system-ui";
+      const lx = Math.min(mx + 6, w - ctx.measureText(label).width - 14);
+      ctx.fillStyle = "rgba(10,14,26,.82)";
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(lx - 5, padT - 2, ctx.measureText(label).width + 10, 17, 5);
+      else ctx.rect(lx - 5, padT - 2, ctx.measureText(label).width + 10, 17);
+      ctx.fill();
+      ctx.fillStyle = "#fbbf24"; ctx.fillText(label, lx, padT + 11);
+    }
   }
-  const bw = pw / bins;
-  counts.forEach((c, i) => {
-    const bh = ph * c / peak, x = padL + i * bw;
-    const grad = ctx.createLinearGradient(0, padT + ph - bh, 0, padT + ph);
-    grad.addColorStop(0, "#38bdf8"); grad.addColorStop(1, "#6366f1");
-    ctx.fillStyle = grad;
-    ctx.fillRect(x + 1.5, padT + ph - bh, bw - 3, bh);
-    if (c) { ctx.fillStyle = "#e8eef8"; ctx.textAlign = "center"; ctx.fillText(c, x + bw / 2, padT + ph - bh - 5); }
+  ctx.fillStyle = cssVar("--faint"); ctx.font = (big ? "11px" : "9.5px") + " system-ui";
+  ctx.fillText(fmtNum(bins[0].from), padX, h - 4);
+  const right = fmtNum(bins[bins.length-1].to);
+  ctx.fillText(right, w - padX - ctx.measureText(right).width, h - 4);
+  canvas.title = bins.map(b => `${fmtNum(b.from)}–${fmtNum(b.to)}: ${b.count}`).join("\n");
+}
+function drawBars(canvas, col, big){
+  const s = setupCanvas(canvas); if (!s) return;
+  const {ctx, w, h} = s;
+  const items = col.topValues.slice(0, big ? 8 : 6);
+  if (!items.length) return;
+  const padB = big ? 34 : 20, padT = 8, padX = big ? 10 : 2;
+  const maxC = Math.max(...items.map(i => i.count), 1);
+  const bw = (w - padX*2) / items.length;
+  const colors = ["#8b7cf6","#6366f1","#2dd4bf","#38bdf8","#fbbf24","#fb7185","#34d399","#a78bfa"];
+  items.forEach((it, i) => {
+    const bh = Math.max(2, (h - padB - padT) * it.count / maxC);
+    const x = padX + i*bw + 3, y = h - padB - bh;
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, Math.max(3, bw-6), bh, [3,3,0,0]);
+    else ctx.rect(x, y, Math.max(3, bw-6), bh);
+    ctx.fill();
+    ctx.fillStyle = cssVar("--faint"); ctx.font = (big ? "10.5px" : "9px") + " system-ui";
+    let label = String(it.value);
+    if (label.length > (big ? 13 : 9)) label = label.slice(0, big ? 12 : 8) + "…";
+    const tw = ctx.measureText(label).width;
+    ctx.fillText(label, x + (bw-6-tw)/2, h - (big ? 20 : 8));
+    if (big){
+      ctx.fillStyle = cssVar("--muted"); ctx.font = "600 10.5px system-ui";
+      const c = fmtInt(it.count);
+      ctx.fillText(c, x + (bw-6-ctx.measureText(c).width)/2, y - 4);
+    }
   });
-  ctx.fillStyle = "#93a4bd"; ctx.textAlign = "left";
-  ctx.fillText(fmtShort(min), padL, h - 20);
-  ctx.textAlign = "right"; ctx.fillText(fmtShort(max), padL + pw, h - 20);
-  ctx.textAlign = "center"; ctx.fillText(col.name + "  ·  " + bins + " bins  ·  n=" + fmt(nums.length), padL + pw / 2, h - 5);
+  canvas.title = items.map(i => `${i.value}: ${i.count}`).join("\n");
 }
-function drawBar(col){
-  const cv = $("bar");
-  if (!col || !col.top || !col.top.length){ emptyChart(cv, "No categorical column to plot."); return; }
-  const data = topValues(col.present, 8);
-  const {ctx, w, h} = setupCanvas(cv);
-  const padL = 110, padR = 44, padT = 12, padB = 26, pw = w - padL - padR, ph = h - padT - padB;
-  const peak = Math.max(...data.map(d => d[1]), 1), bh = ph / data.length;
-  ctx.font = "12px system-ui";
-  data.forEach(([label, count], i) => {
-    const y = padT + i * bh, bw = pw * count / peak;
-    const grad = ctx.createLinearGradient(padL, 0, padL + bw, 0);
-    grad.addColorStop(0, "#6366f1"); grad.addColorStop(1, "#38bdf8");
-    ctx.fillStyle = grad;
-    ctx.fillRect(padL, y + 4, Math.max(bw, 2), bh - 9);
-    ctx.fillStyle = "#cbd5e1"; ctx.textAlign = "right";
-    const text = label.length > 16 ? label.slice(0, 15) + "…" : label;
-    ctx.fillText(text, padL - 8, y + bh / 2 + 4);
-    ctx.fillStyle = "#e8eef8"; ctx.textAlign = "left";
-    ctx.fillText(fmt(count), padL + bw + 6, y + bh / 2 + 4);
-  });
-  ctx.fillStyle = "#93a4bd"; ctx.textAlign = "center";
-  ctx.fillText("Top values of " + col.name, padL + pw / 2, h - 6);
-}
-function renderSelectors(cols){
-  const numeric = cols.filter(c => c.type === "numeric");
-  const cats = cols.filter(c => c.type === "categorical" || c.type === "boolean");
-  const fill = (sel, list, emptyLabel) => {
-    sel.innerHTML = list.length
-      ? list.map(c => '<option value="' + c.index + '">' + esc(c.name) + "</option>").join("")
-      : '<option value="">' + emptyLabel + "</option>";
-    sel.disabled = !list.length;
-  };
-  fill($("histSel"), numeric, "No numeric columns");
-  fill($("barSel"), cats, "No categorical columns");
-  drawHistogram(numeric[0]); drawBar(cats[0]);
-}
-$("histSel").addEventListener("change", e => drawHistogram(current.cols[Number(e.target.value)]));
-$("barSel").addEventListener("change", e => drawBar(current.cols[Number(e.target.value)]));
 
-/* ---------- correlation + preview ---------- */
-function renderCorrelation(cols){
-  const numeric = cols.filter(c => c.type === "numeric");
-  const box = $("corr");
-  if (numeric.length < 2){
-    box.innerHTML = '<p class="note">Needs at least two numeric columns — this dataset has ' +
-      numeric.length + ", so there's nothing to correlate yet.</p>";
+/* ---------------- rendering ---------------- */
+function typeBadge(type){ return `<span class="type-badge tb-${type}">${type}</span>`; }
+
+function renderOverview(d){
+  const typeCounts = {};
+  d.columns.forEach(c => typeCounts[c.type] = (typeCounts[c.type]||0)+1);
+  const typeSummary = Object.entries(typeCounts).map(([t,n]) => `${n} ${t}`).join(" · ");
+  const circumference = 2 * Math.PI * 40;
+  const offset = circumference * (1 - d.score/100);
+  $("overviewGrid").innerHTML = `
+    <div class="card score-card">
+      <div class="ring" role="img" aria-label="Data quality score ${d.score} out of 100, grade ${d.grade}">
+        <svg width="92" height="92" viewBox="0 0 92 92">
+          <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#8b7cf6"/><stop offset="100%" stop-color="#2dd4bf"/>
+          </linearGradient></defs>
+          <circle class="ring-bg" cx="46" cy="46" r="40" fill="none" stroke-width="9"/>
+          <circle class="ring-fg" cx="46" cy="46" r="40" fill="none" stroke-width="9"
+            stroke-dasharray="${circumference}" stroke-dashoffset="${circumference}" data-offset="${offset}"/>
+        </svg>
+        <div class="ring-txt"><b>${d.score}</b><small>/ 100</small></div>
+      </div>
+      <div class="score-meta">
+        <div class="k" style="font-size:.7rem;font-weight:750;letter-spacing:.13em;text-transform:uppercase;color:var(--faint)">Data-quality score</div>
+        <div class="grade">Grade ${d.grade} — ${esc(d.gradeText.split("—")[1].trim())}</div>
+        <p>Based on missing values, duplicates, constant &amp; mixed-type columns and outliers. ${d.issues.length} issue${d.issues.length===1?"":"s"} found below.</p>
+      </div>
+    </div>
+    <div class="card stat-card" style="--accent-c:var(--violet)"><div class="k">Rows</div><div class="v">${fmtInt(d.rowCount)}</div><div class="s">data rows (excl. header)</div></div>
+    <div class="card stat-card" style="--accent-c:var(--teal)"><div class="k">Columns</div><div class="v">${fmtInt(d.colCount)}</div><div class="s">${esc(typeSummary)}</div></div>
+    <div class="card stat-card" style="--accent-c:var(--amber)"><div class="k">Missing cells</div><div class="v">${fmtNum(d.missingPct,1)}%</div><div class="s">${fmtInt(d.missingCells)} of ${fmtInt(d.totalCells)} cells</div></div>
+    <div class="card stat-card" style="--accent-c:var(--rose)"><div class="k">Duplicate rows</div><div class="v">${fmtInt(d.duplicateRows)}</div><div class="s">${fmtNum(d.dupPct,1)}% of rows are exact copies</div></div>
+    <div class="card stat-card" style="--accent-c:var(--sky)"><div class="k">Dataset size</div><div class="v">${fmtBytes(d.bytes)}</div><div class="s">delimiter: ${d.delimiter === "\t" ? "tab" : d.delimiter === ";" ? "semicolon" : "comma"}</div></div>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const ring = document.querySelector(".ring-fg");
+    if (ring) ring.style.strokeDashoffset = ring.dataset.offset;
+  }));
+}
+
+function renderPreview(d){
+  const n = Math.min(10, d.rowCount);
+  $("previewNote").textContent = `First ${n} of ${fmtInt(d.rowCount)} rows, with inferred column types. Scroll sideways for wide tables.`;
+  let html = "<thead><tr>" + d.columns.map(c =>
+    `<th><span class="col-name">${esc(c.name)}</span>${typeBadge(c.type)}</th>`).join("") + "</tr></thead><tbody>";
+  for (let i = 0; i < n; i++){
+    html += "<tr>" + d.rows[i].map((v, j) => {
+      const miss = isMissing(v);
+      const num = d.columns[j].type === "numeric" && !miss;
+      return `<td class="${miss ? "miss" : num ? "num" : ""}" title="${esc(v)}">${esc(fmtCell(v))}</td>`;
+    }).join("") + "</tr>";
+  }
+  $("previewTable").innerHTML = html + "</tbody>";
+}
+
+function miniStats(c){
+  if (c.type === "numeric" && c.stats){
+    const s = c.stats;
+    return [["Mean", fmtNum(s.mean)],["Median", fmtNum(s.median)],["Min", fmtNum(s.min)],["Max", fmtNum(s.max)],
+            ["Std dev", fmtNum(s.std)],["Q1", fmtNum(s.q1)],["Q3", fmtNum(s.q3)],["Unique", fmtInt(c.unique)]];
+  }
+  if (c.type === "date" && c.dateRange){
+    return [["Earliest", c.dateRange.min],["Latest", c.dateRange.max],["Unique", fmtInt(c.unique)],["Present", fmtInt(c.present)]];
+  }
+  const mode = c.topValues[0];
+  return [["Unique", fmtInt(c.unique)],["Present", fmtInt(c.present)],
+          ["Top value", mode ? String(mode.value).slice(0,14) : "—"],
+          ["Top share", mode ? fmtNum(mode.pct,1)+"%" : "—"]];
+}
+
+function renderColumns(d){
+  const types = ["all", ...new Set(d.columns.map(c => c.type))];
+  $("typeChips").innerHTML = types.map(t =>
+    `<button type="button" class="chip ${colFilter.type===t?"active":""}" data-type="${t}">${t === "all" ? "All types" : t[0].toUpperCase()+t.slice(1)}</button>`).join("");
+  $("typeChips").querySelectorAll(".chip").forEach(chip =>
+    chip.addEventListener("click", () => { colFilter.type = chip.dataset.type; renderColumns(d); }));
+
+  const visible = d.columns.filter(c =>
+    (colFilter.type === "all" || c.type === colFilter.type) &&
+    c.name.toLowerCase().includes(colFilter.q.toLowerCase()));
+  $("colCount").textContent = `Showing ${visible.length} of ${d.colCount} columns`;
+
+  if (!visible.length){
+    $("colGrid").innerHTML = `<div class="card no-cols">No columns match your search and filter.</div>`;
     return;
   }
-  const cell = r => {
-    if (!isFinite(r)) return '<td style="background:#16223a;color:var(--muted)">—</td>';
-    const a = Math.min(1, Math.abs(r));
-    const bg = r >= 0 ? "rgba(56,189,248," + (0.08 + a * 0.75) + ")"
-                      : "rgba(248,113,113," + (0.08 + a * 0.75) + ")";
-    return '<td style="background:' + bg + '">' + r.toFixed(2) + "</td>";
-  };
-  box.innerHTML = '<div class="scroll"><table class="corr"><thead><tr><th></th>' +
-    numeric.map(c => "<th>" + esc(c.name) + "</th>").join("") + "</tr></thead><tbody>" +
-    numeric.map(a => "<tr><th>" + esc(a.name) + "</th>" +
-      numeric.map(b => cell(a === b ? 1 : pearson(a.nums, b.nums))).join("") + "</tr>").join("") +
-    "</tbody></table></div>";
-}
-function renderPreview(headers, rows){
-  $("preview").innerHTML = "<table><thead><tr>" +
-    headers.map(h => "<th>" + esc(h) + "</th>").join("") + "</tr></thead><tbody>" +
-    rows.slice(0, 10).map(r => "<tr>" + r.map(v =>
-      v === "" ? '<td class="miss">(missing)</td>' : "<td>" + esc(v) + "</td>").join("") + "</tr>").join("") +
-    "</tbody></table>";
+  $("colGrid").innerHTML = visible.map(c => {
+    const idx = d.columns.indexOf(c);
+    const missCls = c.missingPct >= 20 ? "bad" : c.missingPct >= 5 ? "warn" : "";
+    let body = "";
+    if (c.type === "numeric" || c.type === "categorical" || c.type === "boolean"){
+      body = `<canvas data-chart="${idx}" aria-label="Distribution chart for ${esc(c.name)}"></canvas>`;
+    }
+    if (c.type !== "numeric" && c.topValues.length){
+      body += `<div class="top-vals">` + c.topValues.slice(0,4).map(tv => `
+        <div class="row"><span class="val" title="${esc(tv.value)}">${esc(fmtCell(tv.value))}</span>
+        <span class="cnt">${fmtInt(tv.count)} · ${fmtNum(tv.pct,1)}%</span>
+        <span class="bar"><i style="width:${tv.pct}%"></i></span></div>`).join("") + `</div>`;
+    }
+    return `<button type="button" class="card col-card" data-col="${idx}" aria-label="Inspect column ${esc(c.name)}">
+      <span class="head"><h3>${esc(c.name)}</h3>${typeBadge(c.type)}</span>
+      <span class="miss-bar"><i class="${missCls}" style="width:${100 - c.missingPct}%"></i></span>
+      <span class="miss-lbl"><span>${fmtNum(100-c.missingPct,1)}% complete</span><span>${fmtInt(c.missing)} missing</span></span>
+      <span class="mini-stats">${miniStats(c).map(([k,v]) =>
+        `<span><span class="k">${k}</span><br><span class="v" title="${esc(v)}">${esc(v)}</span></span>`).join("")}</span>
+      ${body}
+      <span class="inspect-hint">Inspect column
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </span>
+    </button>`;
+  }).join("");
+  // mini-stats use spans inside button; give them block layout via CSS inheritance fix
+  $("colGrid").querySelectorAll(".mini-stats > span").forEach(el => {
+    el.style.cssText = "background:var(--surface2);border:1px solid var(--line-soft);border-radius:9px;padding:7px 9px;min-width:0;display:block";
+  });
+  $("colGrid").querySelectorAll(".col-card").forEach(card =>
+    card.addEventListener("click", () => openDrawer(d.columns[Number(card.dataset.col)])));
+  requestAnimationFrame(() => {
+    $("colGrid").querySelectorAll("canvas[data-chart]").forEach(cv => {
+      const c = d.columns[Number(cv.dataset.chart)];
+      if (c.type === "numeric") drawHistogram(cv, c, false); else drawBars(cv, c, false);
+    });
+  });
 }
 
-/* ---------- sample dataset: ~60 realistic sales rows, generated inline ---------- */
-function sampleCSV(){
-  let seed = 42;
-  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-  const pick = arr => arr[Math.floor(rnd() * arr.length)];
-  const regions = ["West", "North", "South", "East", "Central"];
-  const products = ["Wireless Earbuds", "Smart Watch", "Laptop Stand", "Mechanical Keyboard",
-                    "USB-C Hub", "Noise-Cancel Headphones", "Webcam HD", "Ergonomic Mouse"];
-  const basePrice = {"Wireless Earbuds": 2999, "Smart Watch": 8999, "Laptop Stand": 1799,
-    "Mechanical Keyboard": 5499, "USB-C Hub": 2499, "Noise-Cancel Headphones": 12999,
-    "Webcam HD": 3499, "Ergonomic Mouse": 2199};
-  const customers = ["Retail", "Retail", "Retail", "Corporate", "Wholesale"];
-  const lines = ["order_date,region,product,units,unit_price,revenue,customer_type,discount_pct"];
-  for (let i = 0; i < 60; i++){
-    const day = 1 + Math.floor(rnd() * 28), month = 1 + Math.floor(rnd() * 6);
-    const date = "2026-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
-    const product = pick(products);
-    const units = 1 + Math.floor(rnd() * 40);
-    const unitPrice = Math.round(basePrice[product] * (0.9 + rnd() * 0.25));
-    const discount = pick([0, 0, 5, 10, 10, 15, 20]);
-    const revenue = Math.round(units * unitPrice * (1 - discount / 100));
-    const row = [date, pick(regions), product, units, unitPrice,
-                 i % 17 === 5 ? "" : revenue,                 // a few missing revenues
-                 i % 23 === 9 ? "" : pick(customers),         // a few missing customer types
-                 i % 13 === 4 ? "" : discount];               // a few missing discounts
-    lines.push(row.join(","));
+function corrColor(r){
+  if (r === null) return "var(--surface2)";
+  const light = document.documentElement.dataset.theme === "light";
+  const a = Math.min(1, Math.abs(r));
+  if (r >= 0) return light ? `rgba(20,184,166,${0.08 + a*0.75})` : `rgba(45,212,191,${0.10 + a*0.72})`;
+  return light ? `rgba(244,63,94,${0.08 + a*0.75})` : `rgba(244,63,94,${0.10 + a*0.72})`;
+}
+function renderCorrelations(d){
+  const names = d.numericIdx.map(i => d.columns[i].name);
+  if (names.length < 2){
+    $("corrCard").innerHTML = `<div class="corr-empty">Correlation needs at least two numeric columns — this dataset has ${names.length}.</div>`;
+    $("topPairs").innerHTML = "";
+    return;
   }
-  lines.push(lines[7]); // one deliberate duplicate row, so the quality score has something to catch
-  return lines.join("\n");
+  let html = `<div class="corr-scroll"><table class="corr" aria-label="Correlation matrix"><thead><tr><th></th>` +
+    names.map(n => `<th title="${esc(n)}">${esc(n.length > 14 ? n.slice(0,13)+"…" : n)}</th>`).join("") + "</tr></thead><tbody>";
+  d.corr.forEach((rowArr, i) => {
+    html += `<tr><th class="row-h" title="${esc(names[i])}">${esc(names[i].length > 18 ? names[i].slice(0,17)+"…" : names[i])}</th>` +
+      rowArr.map((r, j) => {
+        const strong = r !== null && Math.abs(r) >= 0.7 && i !== j;
+        const fg = r !== null && Math.abs(r) > 0.55 ? "#fff" : "var(--text)";
+        return `<td style="background:${corrColor(r)};color:${fg};${strong?"box-shadow:inset 0 0 0 2px rgba(255,255,255,.55);":""}"
+          title="${esc(names[i])} × ${esc(names[j])}: r = ${r === null ? "n/a" : r.toFixed(3)}">${r === null ? "—" : r.toFixed(2)}</td>`;
+      }).join("") + "</tr>";
+  });
+  html += `</tbody></table></div>
+    <div class="corr-legend"><span>−1 strong negative</span><span class="scale"></span><span>+1 strong positive</span>
+    <span>· outlined cells have |r| ≥ 0.70</span></div>`;
+  $("corrCard").innerHTML = html;
+
+  const pairs = [];
+  for (let i = 0; i < names.length; i++)
+    for (let j = i+1; j < names.length; j++)
+      if (d.corr[i][j] !== null) pairs.push({a:names[i], b:names[j], r:d.corr[i][j]});
+  pairs.sort((x,y) => Math.abs(y.r) - Math.abs(x.r));
+  $("topPairs").innerHTML = pairs.slice(0,4).map(p => {
+    const strength = Math.abs(p.r) >= 0.7 ? "strong" : Math.abs(p.r) >= 0.4 ? "moderate" : "weak";
+    const dir = p.r >= 0 ? "positive" : "negative";
+    return `<span class="pair-chip">${esc(p.a)} × ${esc(p.b)} &nbsp;<b style="color:${p.r>=0?"var(--teal)":"var(--rose)"}">r = ${p.r.toFixed(2)}</b> · ${strength} ${dir}</span>`;
+  }).join("");
 }
 
-/* ---------- input wiring ---------- */
-const drop = $("drop"), fileInput = $("file");
-drop.addEventListener("click", () => fileInput.click());
-drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") fileInput.click(); });
-["dragover", "dragenter"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
-["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
-drop.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) readFile(f); });
-fileInput.addEventListener("change", () => { if (fileInput.files[0]) readFile(fileInput.files[0]); });
-function readFile(file){
-  const reader = new FileReader();
-  reader.onload = () => profile(String(reader.result), file.name);
-  reader.onerror = () => showError("Couldn't read that file in the browser. Please try another CSV.");
-  reader.readAsText(file);
+function renderIssues(d){
+  const counts = {high:0, medium:0, low:0};
+  d.issues.forEach(i => counts[i.sev]++);
+  $("qualityNote").textContent = d.issues.length
+    ? `${counts.high} high · ${counts.medium} medium · ${counts.low} low severity`
+    : "No issues detected.";
+  if (!d.issues.length){
+    $("issuesList").innerHTML = `<div class="card issue"><span class="sev sev-ok">Clean</span>
+      <div><b>No data-quality issues found</b><p>No missing values, duplicates, constant columns or notable outliers. This dataset looks ready to use.</p></div></div>`;
+    return;
+  }
+  $("issuesList").innerHTML = d.issues.map(i => `
+    <div class="card issue"><span class="sev sev-${i.sev}">${i.sev}</span>
+      <div><b>${esc(i.title)}</b><p>${esc(i.detail)}</p></div></div>`).join("");
 }
-$("sampleBtn").addEventListener("click", () => profile(sampleCSV(), "sample sales dataset (61 rows)"));
+
+function renderAll(d){
+  $("datasetName").textContent = d.name;
+  $("datasetMeta").textContent =
+    `${fmtInt(d.rowCount)} rows × ${fmtInt(d.colCount)} cols · ${fmtBytes(d.bytes)} · profiled ${new Date(d.profiledAt).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"})}`;
+  renderOverview(d); renderPreview(d); renderColumns(d); renderCorrelations(d); renderIssues(d);
+}
+
+/* ---------------- column drawer ---------------- */
+function openDrawer(c){
+  $("drawerTitle").textContent = c.name;
+  const badge = $("drawerBadge");
+  badge.textContent = c.type; badge.className = "type-badge tb-" + c.type;
+  let html = `<h4>Distribution</h4>`;
+  if (c.type === "numeric") html += `<canvas class="big" id="drawerChart" aria-label="Histogram for ${esc(c.name)}"></canvas>`;
+  else if (c.topValues.length) html += `<canvas class="big" id="drawerChart" aria-label="Top values chart for ${esc(c.name)}"></canvas>`;
+  else html += `<p class="muted-note">No values to chart.</p>`;
+
+  const complete = 100 - c.missingPct;
+  html += `<h4>Completeness</h4>
+    <div class="split-bar" role="img" aria-label="${fmtNum(complete,1)} percent complete">
+      <i style="width:${complete}%;background:linear-gradient(90deg,var(--teal),#34d399)"></i>
+      <i style="width:${c.missingPct}%;background:var(--rose)"></i>
+    </div>
+    <div class="split-legend">
+      <span><i style="background:var(--teal)"></i>Present ${fmtInt(c.present)} (${fmtNum(complete,1)}%)</span>
+      <span><i style="background:var(--rose)"></i>Missing ${fmtInt(c.missing)} (${fmtNum(c.missingPct,1)}%)</span>
+      <span><i style="background:var(--violet)"></i>Unique ${fmtInt(c.unique)} (${fmtNum(c.uniquePct,1)}% of rows)</span>
+    </div>`;
+
+  html += `<h4>Statistics</h4><table class="kv">`;
+  const rows = [["Type", c.type + (c.mixed ? " (mixed content)" : "")],
+                ["Rows", fmtInt(c.total)], ["Present", fmtInt(c.present)],
+                ["Missing", `${fmtInt(c.missing)} (${fmtNum(c.missingPct,1)}%)`],
+                ["Unique values", fmtInt(c.unique)]];
+  if (c.type === "numeric" && c.stats){
+    const s = c.stats;
+    rows.push(["Min", fmtNum(s.min)],["Q1 (25th pct)", fmtNum(s.q1)],["Median", fmtNum(s.median)],
+      ["Mean", fmtNum(s.mean)],["Q3 (75th pct)", fmtNum(s.q3)],["Max", fmtNum(s.max)],
+      ["Std deviation", fmtNum(s.std)],["IQR", fmtNum(s.iqr)],["Sum", fmtNum(s.sum)],
+      ["Zeros", fmtInt(s.zeros)],["Negatives", fmtInt(s.negatives)]);
+  }
+  if (c.dateRange) rows.push(["Earliest", c.dateRange.min],["Latest", c.dateRange.max]);
+  html += rows.map(([k,v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("") + "</table>";
+
+  if (c.type === "numeric" && c.stats){
+    html += `<h4>Outliers (1.5 × IQR rule)</h4>`;
+    if (c.stats.outlierCount){
+      html += `<p class="muted-note" style="margin-bottom:10px">${fmtInt(c.stats.outlierCount)} value${c.stats.outlierCount>1?"s":""}
+        (${fmtNum(c.stats.outlierPct,1)}%) outside [${fmtNum(c.stats.lowerFence)}, ${fmtNum(c.stats.upperFence)}]${c.outliers.length < c.stats.outlierCount ? " — distinct values shown:" : ":"}</p>
+        <div class="outlier-list">${c.outliers.map(v => `<span>${esc(fmtNum(v))}</span>`).join("")}</div>`;
+    } else {
+      html += `<p class="muted-note">No outliers — every value sits within [${fmtNum(c.stats.lowerFence)}, ${fmtNum(c.stats.upperFence)}].</p>`;
+    }
+  }
+  if (c.topValues.length){
+    html += `<h4>Top values</h4><table class="kv">` +
+      c.topValues.map(tv => `<tr><td title="${esc(tv.value)}">${esc(fmtCell(tv.value))}</td>
+        <td>${fmtInt(tv.count)} · ${fmtNum(tv.pct,1)}%</td></tr>`).join("") + "</table>";
+  }
+  $("drawerBody").innerHTML = html;
+  $("overlay").classList.add("on");
+  const drawer = $("drawer");
+  drawer.classList.add("on"); drawer.setAttribute("aria-hidden", "false");
+  $("drawerClose").focus();
+  const cv = $("drawerChart");
+  if (cv) requestAnimationFrame(() => c.type === "numeric" ? drawHistogram(cv, c, true) : drawBars(cv, c, true));
+}
+function closeDrawer(){
+  $("overlay").classList.remove("on");
+  $("drawer").classList.remove("on");
+  $("drawer").setAttribute("aria-hidden", "true");
+}
+
+/* ---------------- sample datasets (generated locally) ---------------- */
+function rng(seed){
+  let s = seed >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+function pick(r, arr){ return arr[Math.floor(r() * arr.length)]; }
+function gauss(r, mean, sd){
+  let u = 0, v = 0;
+  while (!u) u = r(); while (!v) v = r();
+  return mean + sd * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+const csvEscape = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+const toCSV = (headers, rows) => [headers.join(","), ...rows.map(r => r.map(csvEscape).join(","))].join("\n");
+
+function sampleSales(){
+  const r = rng(20261228);
+  const products = [["Wireless Earbuds",2499],["Mechanical Keyboard",5499],["USB-C Hub",1899],["27-inch Monitor",18999],
+    ["Laptop Stand",1299],["Webcam HD",3299],["Bluetooth Speaker",3999],["SSD 1TB",7499],["Office Chair",11999],["Desk Lamp",1599]];
+  const regions = ["North","South","East","West","Central"];
+  const channels = ["Online","Retail","Partner"];
+  const payments = ["UPI","Card","Net Banking","COD"];
+  const rows = [];
+  for (let i = 0; i < 240; i++){
+    const [product, base] = pick(r, products);
+    const units = 1 + Math.floor(Math.pow(r(), 1.6) * 14);
+    const price = Math.round(base * (0.88 + r() * 0.24));
+    const discount = r() < 0.55 ? Math.round(r() * 25) : 0;
+    const revenue = Math.round(units * price * (1 - discount/100));
+    const day = new Date(Date.UTC(2026, Math.floor(r()*11), 1 + Math.floor(r()*28)));
+    rows.push([
+      "ORD-" + (10001 + i), day.toISOString().slice(0,10), product, pick(r, regions), pick(r, channels),
+      units, price, discount, revenue, r() < 0.04 ? "" : pick(r, payments)
+    ]);
+  }
+  // a couple of exact duplicates + one bulk outlier order, so quality checks have something to find
+  rows.push(rows[7].slice(), rows[42].slice());
+  rows.push(["ORD-10243","2026-11-18","27-inch Monitor","West","Partner",180,17499,12,2771842,"Net Banking"]);
+  return {name:"sample-sales-orders.csv",
+    csv: toCSV(["order_id","order_date","product","region","channel","units","unit_price_inr","discount_pct","revenue_inr","payment_method"], rows)};
+}
+function sampleStudents(){
+  const r = rng(112358);
+  const first = ["Asha","Rohan","Meera","Arjun","Priya","Kabir","Ananya","Vikram","Sneha","Aditya","Ishita","Rahul","Kavya","Nikhil","Divya","Sameer","Pooja","Varun","Neha","Kiran"];
+  const last = ["Sharma","Patel","Iyer","Khan","Reddy","Nair","Gupta","Mehta","Rao","Singh","Das","Kulkarni","Joshi","Pillai","Bose"];
+  const courses = ["B.Sc CS","B.Com","B.A. Economics","B.Sc Physics","BBA"];
+  const rows = [];
+  for (let i = 0; i < 180; i++){
+    const attendance = Math.max(38, Math.min(100, Math.round(gauss(r, 80, 13))));
+    const study = Math.max(0.5, Math.round((attendance/100*4 + gauss(r, 1.6, 1.1)) * 10) / 10);
+    const base = 34 + attendance * 0.42 + study * 4.2;
+    const maths = Math.max(8, Math.min(100, Math.round(gauss(r, base, 9))));
+    const science = Math.max(10, Math.min(100, Math.round(gauss(r, base + 2, 8))));
+    const english = Math.max(15, Math.min(100, Math.round(gauss(r, base + 6, 7))));
+    const total = maths + science + english;
+    const grade = total >= 255 ? "A" : total >= 210 ? "B" : total >= 165 ? "C" : total >= 120 ? "D" : "F";
+    rows.push([
+      "STU-" + String(1001 + i), pick(r, first) + " " + pick(r, last), pick(r, courses),
+      r() < 0.52 ? "Female" : "Male", 17 + Math.floor(r()*6), attendance, study,
+      maths, science, r() < 0.03 ? "" : english, grade
+    ]);
+  }
+  return {name:"sample-students.csv",
+    csv: toCSV(["student_id","name","course","gender","age","attendance_pct","study_hours_day","maths","science","english","grade"], rows)};
+}
+function sampleWeather(){
+  const r = rng(777001);
+  const cities = [["Mumbai",29,78],["Delhi",26,52],["Bengaluru",24,64],["Chennai",31,74],["Kolkata",29,76],
+    ["Pune",25,55],["Jaipur",28,40],["Kochi",30,82],["Ahmedabad",30,44],["Lucknow",27,58]];
+  const conditions = ["Sunny","Partly Cloudy","Cloudy","Rain","Thunderstorm","Haze"];
+  const rows = [];
+  for (let i = 0; i < 210; i++){
+    const [city, baseT, baseH] = pick(r, cities);
+    const month = Math.floor(r()*12);
+    const seasonal = Math.sin((month - 2) / 12 * 2 * Math.PI) * 4;
+    const temp = Math.round(gauss(r, baseT + seasonal, 2.6) * 10) / 10;
+    const humidity = Math.max(18, Math.min(98, Math.round(gauss(r, baseH - seasonal*2.2, 10))));
+    const monsoon = month >= 5 && month <= 8;
+    const rainfall = monsoon && r() < 0.62 ? Math.round(Math.pow(r(), 2) * 85 * 10) / 10
+                   : r() < 0.12 ? Math.round(r() * 6 * 10) / 10 : 0;
+    const wind = Math.max(2, Math.round(gauss(r, 13, 5) * 10) / 10);
+    const condition = rainfall > 25 ? "Thunderstorm" : rainfall > 0 ? "Rain"
+      : humidity > 82 ? "Cloudy" : pick(r, conditions.slice(0,3).concat(["Haze"]));
+    const day = new Date(Date.UTC(2026, month, 1 + Math.floor(r()*28)));
+    rows.push([day.toISOString().slice(0,10), city, temp, humidity, rainfall, wind,
+               r() < 0.025 ? "" : Math.round(gauss(r, 1010, 6)), condition]);
+  }
+  return {name:"sample-weather.csv",
+    csv: toCSV(["date","city","temp_c","humidity_pct","rainfall_mm","wind_kmh","pressure_hpa","condition"], rows)};
+}
+
+/* ---------------- profiling pipeline with progress ---------------- */
+let toastTimer = null;
+function toast(msg, isError){
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "toast on" + (isError ? " err" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("on"), 3600);
+}
+const nextFrame = () => new Promise(res => setTimeout(res, 45));
+
+async function runProfile(text, sourceName, opts){
+  const wrap = $("progressWrap"), fill = $("progressFill"), label = $("progressLabel"), pct = $("progressPct");
+  const setProgress = (p, msg) => { fill.style.width = p + "%"; pct.textContent = p + "%"; if (msg) label.textContent = msg; };
+  wrap.classList.add("on");
+  try {
+    setProgress(12, "Parsing CSV…"); await nextFrame();
+    const parsed = parseCSV(text);
+    setProgress(45, `Profiling ${fmtInt(parsed.rows.length)} rows × ${parsed.headers.length} columns…`); await nextFrame();
+    const bytes = new Blob([text]).size;
+    const profile = profileDataset(parsed, sourceName, bytes);
+    setProgress(78, "Computing correlations & quality checks…"); await nextFrame();
+    current = profile;
+    colFilter = {q:"", type:"all"};
+    $("colSearch").value = "";
+    $("emptyState").hidden = true;
+    $("results").hidden = false;
+    $("clearBtn").hidden = false;
+    renderAll(profile);
+    setProgress(100, "Done");
+    toast(`Profiled ${sourceName} — quality score ${profile.score}/100 (grade ${profile.grade}).`);
+    setTimeout(() => { wrap.classList.remove("on"); setProgress(0); }, 650);
+    if (!opts || opts.scroll !== false) $("overview").scrollIntoView({behavior:"smooth", block:"start"});
+  } catch (err){
+    wrap.classList.remove("on"); setProgress(0);
+    toast(err.message || "Could not parse that CSV.", true);
+  }
+}
+
+function clearAll(){
+  current = null;
+  $("results").hidden = true;
+  $("emptyState").hidden = false;
+  $("clearBtn").hidden = true;
+  $("paste").value = "";
+  $("fileInput").value = "";
+  closeDrawer();
+  window.scrollTo({top:0, behavior:"smooth"});
+  toast("Cleared. Load another dataset whenever you're ready.");
+}
+
+/* ---------------- export ---------------- */
+function download(filename, content, mime){
+  const url = URL.createObjectURL(new Blob([content], {type: mime}));
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 800);
+}
+function reportObject(d){
+  return {
+    dataset: d.name, profiledAt: d.profiledAt, generatedBy: "CSV Data Profiler by Triissh Bangera",
+    summary: {
+      rows: d.rowCount, columns: d.colCount, sizeBytes: d.bytes,
+      delimiter: d.delimiter === "\t" ? "tab" : d.delimiter,
+      missingCells: d.missingCells, missingPct: +d.missingPct.toFixed(2),
+      duplicateRows: d.duplicateRows, qualityScore: d.score, qualityGrade: d.grade
+    },
+    columns: d.columns.map(c => ({
+      name: c.name, type: c.type, mixedContent: c.mixed,
+      missing: c.missing, missingPct: +c.missingPct.toFixed(2),
+      unique: c.unique,
+      ...(c.stats ? {statistics: Object.fromEntries(Object.entries(c.stats).map(([k,v]) =>
+        [k, typeof v === "number" ? +v.toFixed(4) : v])), outliers: c.outliers} : {}),
+      ...(c.dateRange ? {dateRange: c.dateRange} : {}),
+      topValues: c.topValues
+    })),
+    correlations: d.numericIdx.length >= 2 ? {
+      columns: d.numericIdx.map(i => d.columns[i].name),
+      matrix: d.corr.map(row => row.map(r => r === null ? null : +r.toFixed(4)))
+    } : null,
+    issues: d.issues
+  };
+}
+function exportJSON(){
+  if (!current) return;
+  download(current.name.replace(/\.[^.]+$/, "") + "-profile.json",
+    JSON.stringify(reportObject(current), null, 2), "application/json");
+  toast("JSON report downloaded.");
+}
+function exportHTML(){
+  if (!current) return;
+  const d = current;
+  const colRows = d.columns.map(c => `<tr><td><b>${esc(c.name)}</b></td><td>${c.type}</td>
+    <td>${fmtNum(c.missingPct,1)}%</td><td>${fmtInt(c.unique)}</td>
+    <td>${c.stats ? fmtNum(c.stats.mean) : "—"}</td><td>${c.stats ? fmtNum(c.stats.median) : "—"}</td>
+    <td>${c.stats ? fmtNum(c.stats.min) + " – " + fmtNum(c.stats.max) : c.dateRange ? c.dateRange.min + " – " + c.dateRange.max : "—"}</td>
+    <td>${c.stats ? fmtInt(c.stats.outlierCount) : "—"}</td></tr>`).join("");
+  const issueRows = d.issues.length
+    ? d.issues.map(i => `<li><span class="sev sev-${i.sev}">${i.sev}</span> <b>${esc(i.title)}</b> — ${esc(i.detail)}</li>`).join("")
+    : "<li>No data-quality issues found.</li>";
+  const previewRows = d.rows.slice(0,10).map(r =>
+    "<tr>" + r.map(v => `<td>${esc(fmtCell(v))}</td>`).join("") + "</tr>").join("");
+  const html = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>Profile report — ${esc(d.name)}</title>
+<style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#0a0e1a;color:#edf1fb;margin:0;padding:40px 22px;line-height:1.55}
+.wrap{max-width:1020px;margin:0 auto}h1{letter-spacing:-.02em;margin:0 0 4px}
+.sub{color:#9aa8c7}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:24px 0}
+.card{background:#121a2e;border:1px solid #243355;border-radius:14px;padding:16px}
+.k{font-size:.68rem;letter-spacing:.13em;text-transform:uppercase;color:#6b7a9e;font-weight:750}
+.v{font-size:1.6rem;font-weight:800}h2{margin:32px 0 12px;letter-spacing:-.01em}
+table{width:100%;border-collapse:collapse;font-size:.88rem;background:#121a2e;border:1px solid #243355;border-radius:12px;overflow:hidden}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #1b2745}th{background:#17223a}
+.scroll{overflow-x:auto}ul{padding-left:18px}li{margin:8px 0;color:#c6d0e8}
+.sev{font-size:.64rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;padding:2px 8px;border-radius:99px}
+.sev-high{background:rgba(251,113,133,.16);color:#fb7185}.sev-medium{background:rgba(251,191,36,.16);color:#fbbf24}
+.sev-low{background:rgba(56,189,248,.16);color:#38bdf8}
+footer{margin-top:40px;color:#6b7a9e;font-size:.85rem;border-top:1px solid #1b2745;padding-top:18px}
+a{color:#2dd4bf}
+</style></head><body><div class="wrap">
+<h1>CSV profile — ${esc(d.name)}</h1>
+<p class="sub">Generated ${new Date(d.profiledAt).toLocaleString()} by the CSV Data Profiler (Triissh Bangera), entirely in-browser.</p>
+<div class="cards">
+<div class="card"><div class="k">Quality score</div><div class="v">${d.score}/100 · ${d.grade}</div></div>
+<div class="card"><div class="k">Rows</div><div class="v">${fmtInt(d.rowCount)}</div></div>
+<div class="card"><div class="k">Columns</div><div class="v">${fmtInt(d.colCount)}</div></div>
+<div class="card"><div class="k">Missing cells</div><div class="v">${fmtNum(d.missingPct,1)}%</div></div>
+<div class="card"><div class="k">Duplicate rows</div><div class="v">${fmtInt(d.duplicateRows)}</div></div>
+<div class="card"><div class="k">Size</div><div class="v">${fmtBytes(d.bytes)}</div></div>
+</div>
+<h2>Columns</h2><div class="scroll"><table><thead><tr><th>Column</th><th>Type</th><th>Missing</th><th>Unique</th><th>Mean</th><th>Median</th><th>Range</th><th>Outliers</th></tr></thead>
+<tbody>${colRows}</tbody></table></div>
+<h2>Data-quality issues</h2><ul>${issueRows}</ul>
+<h2>Preview (first 10 rows)</h2><div class="scroll"><table><thead><tr>${d.headers.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead>
+<tbody>${previewRows}</tbody></table></div>
+<footer>Built by Triissh Bangera · <a href="https://github.com/TRIISSH/csv-data-profiler">github.com/TRIISSH/csv-data-profiler</a> ·
+<a href="https://csv-data-profiler-triisshs-projects.vercel.app">live app</a></footer>
+</div></body></html>`;
+  download(d.name.replace(/\.[^.]+$/, "") + "-profile.html", html, "text/html");
+  toast("HTML report downloaded.");
+}
+
+/* ---------------- events ---------------- */
+const drop = $("dropZone"), fileInput = $("fileInput");
+function handleFile(file){
+  if (!file) return;
+  if (file.size > 25 * 1024 * 1024){ toast("That file is over 25 MB — please profile a smaller extract.", true); return; }
+  file.text()
+    .then(text => runProfile(text, file.name))
+    .catch(() => toast("Could not read that file.", true));
+}
+drop.addEventListener("click", () => fileInput.click());
+drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); fileInput.click(); } });
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => handleFile(e.dataTransfer.files && e.dataTransfer.files[0]));
+["dragover","drop"].forEach(ev => window.addEventListener(ev, e => e.preventDefault()));
+fileInput.addEventListener("change", () => handleFile(fileInput.files[0]));
+
 $("pasteBtn").addEventListener("click", () => {
   const text = $("paste").value.trim();
-  if (!text){ showError("Paste some CSV into the box first — or load the sample dataset."); return; }
-  profile(text, "pasted CSV");
+  if (!text){ toast("Paste some CSV text first — or try a sample dataset.", true); $("paste").focus(); return; }
+  runProfile(text, "pasted-data.csv");
 });
-let resizeTimer;
+$("sampleBtn").addEventListener("click", () => { const s = sampleSales(); runProfile(s.csv, s.name); });
+$("sampleBtn2").addEventListener("click", () => { const s = sampleStudents(); runProfile(s.csv, s.name); });
+$("sampleBtn3").addEventListener("click", () => { const s = sampleWeather(); runProfile(s.csv, s.name); });
+$("clearBtn").addEventListener("click", clearAll);
+$("clearBtn2").addEventListener("click", clearAll);
+$("exportJsonBtn").addEventListener("click", exportJSON);
+$("exportHtmlBtn").addEventListener("click", exportHTML);
+$("colSearch").addEventListener("input", e => { colFilter.q = e.target.value; if (current) renderColumns(current); });
+$("overlay").addEventListener("click", closeDrawer);
+$("drawerClose").addEventListener("click", closeDrawer);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
+
+let resizeTimer = null;
 window.addEventListener("resize", () => {
-  if (!current) return;
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => {
-    drawHistogram(current.cols[Number($("histSel").value)]);
-    drawBar(current.cols[Number($("barSel").value)]);
-  }, 150);
+  resizeTimer = setTimeout(() => { if (current) renderColumns(current); }, 220);
 });
+
+/* theme */
+function setTheme(t){
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("csv-profiler-theme", t); } catch (e) {}
+  if (current){ renderColumns(current); renderCorrelations(current); }
+}
+$("themeBtn").addEventListener("click", () =>
+  setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"));
+try {
+  const saved = localStorage.getItem("csv-profiler-theme");
+  if (saved) document.documentElement.dataset.theme = saved;
+} catch (e) {}
+
+/* deep-link: ?sample=1|2|3 auto-loads a sample (used by demos/screenshots) */
+(function init(){
+  const params = new URLSearchParams(location.search);
+  if (params.get("theme") === "light" || params.get("theme") === "dark")
+    document.documentElement.dataset.theme = params.get("theme");
+  const q = params.get("sample") || (location.hash.match(/sample=([123])/) || [])[1];
+  if (q){
+    const s = q === "2" ? sampleStudents() : q === "3" ? sampleWeather() : sampleSales();
+    runProfile(s.csv, s.name, {scroll:false}).then(() => {
+      const colParam = params.get("col");
+      if (colParam !== null && current){
+        const idx = /^\d+$/.test(colParam) ? Number(colParam)
+          : current.columns.findIndex(c => c.name === colParam);
+        if (current.columns[idx]) openDrawer(current.columns[idx]);
+      }
+    });
+  }
+})();
 </script>
 </body>
 </html>
