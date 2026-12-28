@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CSV Data Profiler — Triissh Bangera</title>
+<meta name="description" content="Profile any CSV entirely in your browser. No upload, no server — your data never leaves your device.">
+<style>
+  :root{
+    --bg:#0b0f17; --bg2:#0f1622; --card:#141d2e; --card2:#182338; --line:#24314d;
+    --text:#e8eef8; --muted:#93a4bd; --accent:#38bdf8; --accent2:#818cf8; --good:#34d399;
+    --warn:#fbbf24; --bad:#f87171; --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:radial-gradient(1000px 500px at 80% -10%,rgba(56,189,248,.14),transparent 60%),radial-gradient(800px 400px at 0% 0%,rgba(129,140,248,.12),transparent 55%),var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 20px 64px}
+  header{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin-bottom:22px}
+  h1{font-size:clamp(28px,4.5vw,42px);letter-spacing:-.02em;line-height:1.1}
+  h1 .grad{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);margin-top:6px;max-width:620px}
+  .badge{display:inline-flex;align-items:center;gap:8px;background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.4);color:#6ee7b7;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}
+  .card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:18px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  h2{font-size:18px;margin-bottom:12px;letter-spacing:-.01em}
+  h2 small{color:var(--muted);font-weight:400;font-size:13px}
+  #drop{border:2px dashed #33507e;border-radius:var(--radius);padding:38px 20px;text-align:center;cursor:pointer;transition:.15s;background:rgba(56,189,248,.04)}
+  #drop:hover,#drop.over{border-color:var(--accent);background:rgba(56,189,248,.1)}
+  #drop .big{font-size:19px;font-weight:700}
+  #drop p{color:var(--muted);font-size:14px;margin-top:4px}
+  .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+  button{background:linear-gradient(90deg,#0284c7,#6366f1);color:#fff;border:0;padding:10px 18px;border-radius:10px;font-weight:600;font-size:14px;cursor:pointer}
+  button:hover{filter:brightness(1.12)}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+  textarea{width:100%;min-height:92px;margin-top:14px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;resize:vertical}
+  textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+  select{background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:14px;max-width:100%}
+  label{font-size:13px;color:var(--muted);font-weight:600}
+  .hidden{display:none!important}
+  #error{background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.45);color:#fca5a5;border-radius:10px;padding:12px 14px;margin-top:14px;font-size:14px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+  .stat{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .stat .v{font-size:27px;font-weight:800;letter-spacing:-.02em}
+  .stat .k{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.07em;margin-top:2px}
+  .scorebar{height:10px;background:#1e2a44;border-radius:999px;overflow:hidden;margin-top:8px}
+  .scorebar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--good));transition:width .5s}
+  .note{color:var(--muted);font-size:13.5px;margin-top:12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+  .col{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .col h3{font-size:15px;word-break:break-word;display:flex;justify-content:space-between;gap:8px;align-items:center}
+  .tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:3px 9px;border-radius:999px;white-space:nowrap}
+  .t-numeric{background:rgba(56,189,248,.16);color:#7dd3fc}.t-categorical{background:rgba(129,140,248,.18);color:#a5b4fc}
+  .t-date{background:rgba(52,211,153,.15);color:#6ee7b7}.t-boolean{background:rgba(251,191,36,.15);color:#fcd34d}
+  .t-text{background:rgba(148,163,184,.16);color:#cbd5e1}
+  .kv{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:5px 0;border-bottom:1px solid rgba(36,49,77,.6)}
+  .kv:last-child{border-bottom:0}.kv span{color:var(--muted)}.kv b{font-weight:600;text-align:right;word-break:break-word}
+  .missbar{height:6px;background:#1e2a44;border-radius:999px;overflow:hidden;margin:8px 0 4px}
+  .missbar i{display:block;height:100%;background:var(--warn)}
+  .charts{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:820px){.charts{grid-template-columns:1fr}}
+  canvas{width:100%;height:280px;display:block;margin-top:12px}
+  .scroll{overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:10px}
+  table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+  th,td{padding:8px 12px;border-bottom:1px solid rgba(36,49,77,.7);text-align:left}
+  th{background:#16223a;position:sticky;top:0;font-weight:700}
+  td.miss{color:var(--warn);font-style:italic}
+  .corr td,.corr th{text-align:center}
+  .corr td{font-variant-numeric:tabular-nums;font-weight:600}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;color:var(--muted);font-size:12.5px;margin-top:10px}
+  .sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+  footer{color:var(--muted);font-size:13px;text-align:center;margin-top:28px}
+  .filemeta{color:var(--muted);font-size:13.5px}
+  .filemeta b{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>CSV Data <span class="grad">Profiler</span></h1>
+      <p class="sub">Instantly understand any CSV — types, missing values, distributions, correlations and a data-quality score. Built by Triissh Bangera.</p>
+    </div>
+    <span class="badge">🔒 100% client-side · no server upload · your file never leaves this device</span>
+  </header>
+
+  <section class="card">
+    <div id="drop" role="button" tabindex="0" aria-label="Drop a CSV file here or click to choose one">
+      <div class="big">Drag &amp; drop your CSV here</div>
+      <p>or click to pick a file from your device — it is parsed locally in your browser, never uploaded.</p>
+    </div>
+    <input type="file" id="file" accept=".csv,text/csv,text/plain" class="hidden">
+    <div class="row">
+      <button id="sampleBtn" type="button">Load sample dataset</button>
+      <button id="pasteBtn" type="button" class="ghost">Profile pasted CSV ↓</button>
+      <span class="filemeta" id="fileMeta"></span>
+    </div>
+    <textarea id="paste" placeholder="…or paste CSV text here, e.g.&#10;order_date,region,units,revenue&#10;2026-01-04,West,12,18450"></textarea>
+    <div id="error" class="hidden" role="alert"></div>
+  </section>
+
+  <main id="results" class="hidden">
+    <section class="card">
+      <h2>Overview</h2>
+      <div class="stats" id="overview"></div>
+      <p class="note" id="qualityNote"></p>
+    </section>
+
+    <section class="card">
+      <h2>Columns <small>— detected type, completeness and summary statistics</small></h2>
+      <div class="grid" id="columns"></div>
+    </section>
+
+    <section class="card">
+      <h2>Charts</h2>
+      <div class="charts">
+        <div>
+          <label for="histSel">Histogram — numeric column</label><br>
+          <select id="histSel"></select>
+          <canvas id="hist" width="520" height="280"></canvas>
+        </div>
+        <div>
+          <label for="barSel">Top values — categorical column</label><br>
+          <select id="barSel"></select>
+          <canvas id="bar" width="520" height="280"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Correlation matrix <small>— Pearson r between numeric columns</small></h2>
+      <div id="corr"></div>
+      <div class="legend">
+        <span><i class="sw" style="background:rgba(56,189,248,.85)"></i>strong positive</span>
+        <span><i class="sw" style="background:rgba(248,113,113,.85)"></i>strong negative</span>
+        <span><i class="sw" style="background:#1e2a44"></i>near zero</span>
+        <span>r ranges from −1 to +1; |r| ≥ 0.7 is usually considered strong.</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Data preview <small>— first 10 rows</small></h2>
+      <div class="scroll" id="preview"></div>
+    </section>
+  </main>
+
+  <footer>CSV Data Profiler · Triissh Bangera · Pure HTML/CSS/JavaScript — no libraries, no tracking, no uploads.</footer>
+</div>
+
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const inFmt = new Intl.NumberFormat("en-IN", {maximumFractionDigits: 2});
+const inCompact = new Intl.NumberFormat("en-IN", {notation: "compact", maximumFractionDigits: 1});
+function fmt(n){
+  if (n === null || n === undefined || !isFinite(n)) return "—";
+  return Math.abs(n) >= 100000 ? inCompact.format(n) + " (" + inFmt.format(n) + ")" : inFmt.format(n);
+}
+function fmtShort(n){
+  if (!isFinite(n)) return "—";
+  return Math.abs(n) >= 10000 ? inCompact.format(n) : inFmt.format(Math.round(n * 100) / 100);
+}
+const pct = (a, b) => b === 0 ? 0 : (a / b) * 100;
+
+/* ---------- robust CSV parser: quotes, commas/newlines in quotes, CRLF, "" escapes ---------- */
+function parseCSV(text){
+  if (typeof text !== "string") return [];
+  text = text.replace(/^\uFEFF/, "");                 // strip BOM
+  const rows = []; let row = [], field = "", inQuotes = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i], next = text[i + 1];
+    if (inQuotes){
+      if (c === '"' && next === '"'){ field += '"'; i++; }
+      else if (c === '"'){ inQuotes = false; }
+      else field += c;
+    } else if (c === '"' && field === ""){
+      inQuotes = true;
+    } else if (c === ","){
+      row.push(field); field = "";
+    } else if (c === "\r" || c === "\n"){
+      if (c === "\r" && next === "\n") i++;
+      row.push(field); field = ""; rows.push(row); row = [];
+    } else field += c;
+  }
+  if (field !== "" || row.length){ row.push(field); rows.push(row); }
+  return rows.filter(r => !(r.length === 1 && r[0].trim() === ""));
+}
+
+/* ---------- type detection ---------- */
+const BOOLS = new Set(["true","false","yes","no","y","n"]);
+function isNumber(v){ return v.trim() !== "" && isFinite(Number(v.replace(/,/g, ""))); }
+function toNumber(v){ return Number(String(v).replace(/,/g, "")); }
+function isDate(v){
+  const s = v.trim();
+  if (!/^\d{4}[-/]\d{1,2}[-/]\d{1,2}([ T]\d{1,2}:\d{2}(:\d{2})?)?$/.test(s) &&
+      !/^\d{1,2}[-/]\d{1,2}[-/]\d{2,4}$/.test(s)) return false;
+  return !isNaN(Date.parse(s.replace(/\//g, "-")));
+}
+function classify(values){
+  const n = values.length;
+  if (n === 0) return {type: "text", consistency: 1};
+  const num = values.filter(isNumber).length;
+  const dat = values.filter(v => !isNumber(v) && isDate(v)).length;
+  const boo = values.filter(v => BOOLS.has(v.trim().toLowerCase())).length;
+  const unique = new Set(values).size;
+  if (num / n >= 0.8) return {type: "numeric", consistency: num / n};
+  if (dat / n >= 0.8) return {type: "date", consistency: dat / n};
+  if (boo / n >= 0.8 && unique <= 4) return {type: "boolean", consistency: boo / n};
+  if (unique <= 20 || unique / n <= 0.5) return {type: "categorical", consistency: 1};
+  return {type: "text", consistency: 1};
+}
+
+/* ---------- statistics ---------- */
+function quantile(sorted, q){
+  if (!sorted.length) return NaN;
+  const pos = (sorted.length - 1) * q, base = Math.floor(pos), rest = pos - base;
+  return sorted[base + 1] !== undefined ? sorted[base] + rest * (sorted[base + 1] - sorted[base]) : sorted[base];
+}
+function numericStats(nums){
+  const s = [...nums].sort((a, b) => a - b);
+  const mean = nums.reduce((a, b) => a + b, 0) / nums.length;
+  const variance = nums.length > 1
+    ? nums.reduce((a, b) => a + (b - mean) ** 2, 0) / (nums.length - 1) : 0;
+  return {mean, median: quantile(s, .5), min: s[0], max: s[s.length - 1],
+          std: Math.sqrt(variance), q1: quantile(s, .25), q3: quantile(s, .75), sorted: s};
+}
+function topValues(values, k){
+  const counts = new Map();
+  values.forEach(v => counts.set(v, (counts.get(v) || 0) + 1));
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, k);
+}
+function pearson(xs, ys){
+  const pairs = [];
+  for (let i = 0; i < xs.length; i++)
+    if (isFinite(xs[i]) && isFinite(ys[i])) pairs.push([xs[i], ys[i]]);
+  if (pairs.length < 3) return NaN;
+  const mx = pairs.reduce((a, p) => a + p[0], 0) / pairs.length;
+  const my = pairs.reduce((a, p) => a + p[1], 0) / pairs.length;
+  let num = 0, dx = 0, dy = 0;
+  pairs.forEach(([x, y]) => { num += (x - mx) * (y - my); dx += (x - mx) ** 2; dy += (y - my) ** 2; });
+  return (dx === 0 || dy === 0) ? NaN : num / Math.sqrt(dx * dy);
+}
+
+/* ---------- profiling ---------- */
+let current = null; // {headers, rows, cols}
+function profile(text, sourceName){
+  const err = $("error"); err.classList.add("hidden");
+  const parsed = parseCSV(text);
+  if (!parsed.length){ showError("That looks empty — no rows found. Try the sample dataset or paste some CSV."); return; }
+  const headers = parsed[0].map((h, i) => h.trim() === "" ? "column_" + (i + 1) : h.trim());
+  const width = headers.length;
+  let rows = parsed.slice(1).map(r => {
+    const out = r.slice(0, width);
+    while (out.length < width) out.push("");
+    return out.map(v => v.trim());
+  });
+  if (!rows.length){ showError("Found a header row but no data rows underneath it."); return; }
+
+  const cols = headers.map((name, i) => {
+    const raw = rows.map(r => r[i]);
+    const present = raw.filter(v => v !== "");
+    const missing = raw.length - present.length;
+    const {type, consistency} = classify(present);
+    const col = {name, index: i, type, consistency, missing,
+                 missingPct: pct(missing, raw.length),
+                 unique: new Set(present).size, present};
+    if (type === "numeric"){
+      col.nums = raw.map(v => v === "" || !isNumber(v) ? NaN : toNumber(v));
+      col.stats = numericStats(col.nums.filter(isFinite));
+    }
+    if (type === "categorical" || type === "boolean" || type === "text") col.top = topValues(present, 5);
+    if (type === "date"){
+      const times = present.map(v => Date.parse(v.replace(/\//g, "-"))).filter(isFinite);
+      col.minDate = new Date(Math.min(...times)); col.maxDate = new Date(Math.max(...times));
+    }
+    return col;
+  });
+
+  const totalCells = rows.length * width;
+  const missingCells = cols.reduce((a, c) => a + c.missing, 0);
+  const seen = new Set(); let dupes = 0;
+  rows.forEach(r => { const k = r.join("\u0001"); if (seen.has(k)) dupes++; else seen.add(k); });
+  const avgConsistency = cols.reduce((a, c) => a + c.consistency, 0) / cols.length;
+  const missingPct = pct(missingCells, totalCells), dupePct = pct(dupes, rows.length);
+  const score = Math.max(0, Math.min(100, Math.round(
+    100 - missingPct * 0.6 - dupePct * 0.3 - (1 - avgConsistency) * 100 * 0.5)));
+
+  current = {headers, rows, cols};
+  $("fileMeta").innerHTML = sourceName ? "Profiling <b>" + esc(sourceName) + "</b>" : "";
+  renderOverview(rows.length, width, missingPct, missingCells, dupes, dupePct, score, avgConsistency);
+  renderColumns(cols);
+  renderSelectors(cols);
+  renderCorrelation(cols);
+  renderPreview(headers, rows);
+  $("results").classList.remove("hidden");
+  $("results").scrollIntoView({behavior: "smooth", block: "start"});
+}
+function showError(msg){
+  const err = $("error"); err.textContent = msg; err.classList.remove("hidden");
+  $("results").classList.add("hidden");
+}
+function renderOverview(nRows, nCols, missingPct, missingCells, dupes, dupePct, score, consistency){
+  const colour = score >= 85 ? "var(--good)" : score >= 65 ? "var(--warn)" : "var(--bad)";
+  $("overview").innerHTML =
+    stat(fmt(nRows), "Rows") + stat(fmt(nCols), "Columns") +
+    stat(missingPct.toFixed(1) + "%", "Missing cells (" + fmt(missingCells) + ")") +
+    stat(fmt(dupes), "Duplicate rows (" + dupePct.toFixed(1) + "%)") +
+    '<div class="stat"><div class="v" style="color:' + colour + '">' + score + '<span style="font-size:15px;color:var(--muted)"> / 100</span></div>' +
+    '<div class="k">Data-quality score</div><div class="scorebar"><i style="width:' + score + '%"></i></div></div>';
+  $("qualityNote").textContent =
+    "How the score works: start at 100, subtract 0.6 × missing-cell % (" + missingPct.toFixed(1) + "%), " +
+    "0.3 × duplicate-row % (" + dupePct.toFixed(1) + "%), and up to 50 points for type inconsistency " +
+    "(values that don't match their column's detected type — average consistency here is " +
+    (consistency * 100).toFixed(1) + "%). " +
+    (score >= 85 ? "This dataset looks clean and analysis-ready." :
+     score >= 65 ? "Usable, but worth cleaning the gaps flagged below first." :
+                   "Needs cleaning before analysis — check the columns with high missing % below.");
+  function stat(v, k){ return '<div class="stat"><div class="v">' + v + '</div><div class="k">' + k + "</div></div>"; }
+}
+function renderColumns(cols){
+  $("columns").innerHTML = cols.map(c => {
+    let body =
+      kv("Missing", fmt(c.missing) + " (" + c.missingPct.toFixed(1) + "%)") +
+      kv("Unique values", fmt(c.unique));
+    if (c.type === "numeric" && c.stats){
+      const s = c.stats;
+      body += kv("Mean", fmt(s.mean)) + kv("Median", fmt(s.median)) +
+              kv("Min", fmt(s.min)) + kv("Max", fmt(s.max)) +
+              kv("Std dev", fmt(s.std)) + kv("Q1 – Q3", fmtShort(s.q1) + " – " + fmtShort(s.q3));
+    } else if (c.type === "date" && c.minDate){
+      const f = d => d.toISOString().slice(0, 10);
+      body += kv("Earliest", f(c.minDate)) + kv("Latest", f(c.maxDate)) +
+              kv("Span (days)", fmt(Math.round((c.maxDate - c.minDate) / 86400000)));
+    } else if (c.top){
+      body += c.top.map(([v, n]) => kv(esc(v === "" ? "(blank)" : v), fmt(n) + " · " + pct(n, c.present.length).toFixed(1) + "%")).join("");
+    }
+    return '<div class="col"><h3>' + esc(c.name) +
+      '<span class="tag t-' + c.type + '">' + c.type + "</span></h3>" +
+      '<div class="missbar" title="Missing share"><i style="width:' + c.missingPct.toFixed(1) + '%"></i></div>' + body + "</div>";
+  }).join("");
+  function kv(k, v){ return '<div class="kv"><span>' + k + "</span><b>" + v + "</b></div>"; }
+}
+
+/* ---------- charts (hand-rolled canvas) ---------- */
+function setupCanvas(cv){
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth || 520, h = 280;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, w, h);
+  return {ctx, w, h};
+}
+function emptyChart(cv, msg){
+  const {ctx, w, h} = setupCanvas(cv);
+  ctx.fillStyle = "#93a4bd"; ctx.font = "14px system-ui"; ctx.textAlign = "center";
+  ctx.fillText(msg, w / 2, h / 2);
+}
+function drawHistogram(col){
+  const cv = $("hist");
+  if (!col || !col.stats){ emptyChart(cv, "No numeric column to plot."); return; }
+  const nums = col.nums.filter(isFinite);
+  const {ctx, w, h} = setupCanvas(cv);
+  const padL = 46, padR = 12, padT = 16, padB = 38, pw = w - padL - padR, ph = h - padT - padB;
+  let min = col.stats.min, max = col.stats.max;
+  if (min === max){ min -= 0.5; max += 0.5; }
+  const bins = Math.min(12, Math.max(5, Math.ceil(Math.sqrt(nums.length))));
+  const counts = new Array(bins).fill(0), step = (max - min) / bins;
+  nums.forEach(v => counts[Math.min(bins - 1, Math.floor((v - min) / step))]++);
+  const peak = Math.max(...counts, 1);
+  ctx.strokeStyle = "#24314d"; ctx.fillStyle = "#93a4bd"; ctx.font = "11px system-ui";
+  for (let g = 0; g <= 4; g++){
+    const y = padT + ph - (ph * g / 4);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + pw, y); ctx.stroke();
+    ctx.textAlign = "right"; ctx.fillText(fmtShort(peak * g / 4), padL - 6, y + 4);
+  }
+  const bw = pw / bins;
+  counts.forEach((c, i) => {
+    const bh = ph * c / peak, x = padL + i * bw;
+    const grad = ctx.createLinearGradient(0, padT + ph - bh, 0, padT + ph);
+    grad.addColorStop(0, "#38bdf8"); grad.addColorStop(1, "#6366f1");
+    ctx.fillStyle = grad;
+    ctx.fillRect(x + 1.5, padT + ph - bh, bw - 3, bh);
+    if (c) { ctx.fillStyle = "#e8eef8"; ctx.textAlign = "center"; ctx.fillText(c, x + bw / 2, padT + ph - bh - 5); }
+  });
+  ctx.fillStyle = "#93a4bd"; ctx.textAlign = "left";
+  ctx.fillText(fmtShort(min), padL, h - 20);
+  ctx.textAlign = "right"; ctx.fillText(fmtShort(max), padL + pw, h - 20);
+  ctx.textAlign = "center"; ctx.fillText(col.name + "  ·  " + bins + " bins  ·  n=" + fmt(nums.length), padL + pw / 2, h - 5);
+}
+function drawBar(col){
+  const cv = $("bar");
+  if (!col || !col.top || !col.top.length){ emptyChart(cv, "No categorical column to plot."); return; }
+  const data = topValues(col.present, 8);
+  const {ctx, w, h} = setupCanvas(cv);
+  const padL = 110, padR = 44, padT = 12, padB = 26, pw = w - padL - padR, ph = h - padT - padB;
+  const peak = Math.max(...data.map(d => d[1]), 1), bh = ph / data.length;
+  ctx.font = "12px system-ui";
+  data.forEach(([label, count], i) => {
+    const y = padT + i * bh, bw = pw * count / peak;
+    const grad = ctx.createLinearGradient(padL, 0, padL + bw, 0);
+    grad.addColorStop(0, "#6366f1"); grad.addColorStop(1, "#38bdf8");
+    ctx.fillStyle = grad;
+    ctx.fillRect(padL, y + 4, Math.max(bw, 2), bh - 9);
+    ctx.fillStyle = "#cbd5e1"; ctx.textAlign = "right";
+    const text = label.length > 16 ? label.slice(0, 15) + "…" : label;
+    ctx.fillText(text, padL - 8, y + bh / 2 + 4);
+    ctx.fillStyle = "#e8eef8"; ctx.textAlign = "left";
+    ctx.fillText(fmt(count), padL + bw + 6, y + bh / 2 + 4);
+  });
+  ctx.fillStyle = "#93a4bd"; ctx.textAlign = "center";
+  ctx.fillText("Top values of " + col.name, padL + pw / 2, h - 6);
+}
+function renderSelectors(cols){
+  const numeric = cols.filter(c => c.type === "numeric");
+  const cats = cols.filter(c => c.type === "categorical" || c.type === "boolean");
+  const fill = (sel, list, emptyLabel) => {
+    sel.innerHTML = list.length
+      ? list.map(c => '<option value="' + c.index + '">' + esc(c.name) + "</option>").join("")
+      : '<option value="">' + emptyLabel + "</option>";
+    sel.disabled = !list.length;
+  };
+  fill($("histSel"), numeric, "No numeric columns");
+  fill($("barSel"), cats, "No categorical columns");
+  drawHistogram(numeric[0]); drawBar(cats[0]);
+}
+$("histSel").addEventListener("change", e => drawHistogram(current.cols[Number(e.target.value)]));
+$("barSel").addEventListener("change", e => drawBar(current.cols[Number(e.target.value)]));
+
+/* ---------- correlation + preview ---------- */
+function renderCorrelation(cols){
+  const numeric = cols.filter(c => c.type === "numeric");
+  const box = $("corr");
+  if (numeric.length < 2){
+    box.innerHTML = '<p class="note">Needs at least two numeric columns — this dataset has ' +
+      numeric.length + ", so there's nothing to correlate yet.</p>";
+    return;
+  }
+  const cell = r => {
+    if (!isFinite(r)) return '<td style="background:#16223a;color:var(--muted)">—</td>';
+    const a = Math.min(1, Math.abs(r));
+    const bg = r >= 0 ? "rgba(56,189,248," + (0.08 + a * 0.75) + ")"
+                      : "rgba(248,113,113," + (0.08 + a * 0.75) + ")";
+    return '<td style="background:' + bg + '">' + r.toFixed(2) + "</td>";
+  };
+  box.innerHTML = '<div class="scroll"><table class="corr"><thead><tr><th></th>' +
+    numeric.map(c => "<th>" + esc(c.name) + "</th>").join("") + "</tr></thead><tbody>" +
+    numeric.map(a => "<tr><th>" + esc(a.name) + "</th>" +
+      numeric.map(b => cell(a === b ? 1 : pearson(a.nums, b.nums))).join("") + "</tr>").join("") +
+    "</tbody></table></div>";
+}
+function renderPreview(headers, rows){
+  $("preview").innerHTML = "<table><thead><tr>" +
+    headers.map(h => "<th>" + esc(h) + "</th>").join("") + "</tr></thead><tbody>" +
+    rows.slice(0, 10).map(r => "<tr>" + r.map(v =>
+      v === "" ? '<td class="miss">(missing)</td>' : "<td>" + esc(v) + "</td>").join("") + "</tr>").join("") +
+    "</tbody></table>";
+}
+
+/* ---------- sample dataset: ~60 realistic sales rows, generated inline ---------- */
+function sampleCSV(){
+  let seed = 42;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const pick = arr => arr[Math.floor(rnd() * arr.length)];
+  const regions = ["West", "North", "South", "East", "Central"];
+  const products = ["Wireless Earbuds", "Smart Watch", "Laptop Stand", "Mechanical Keyboard",
+                    "USB-C Hub", "Noise-Cancel Headphones", "Webcam HD", "Ergonomic Mouse"];
+  const basePrice = {"Wireless Earbuds": 2999, "Smart Watch": 8999, "Laptop Stand": 1799,
+    "Mechanical Keyboard": 5499, "USB-C Hub": 2499, "Noise-Cancel Headphones": 12999,
+    "Webcam HD": 3499, "Ergonomic Mouse": 2199};
+  const customers = ["Retail", "Retail", "Retail", "Corporate", "Wholesale"];
+  const lines = ["order_date,region,product,units,unit_price,revenue,customer_type,discount_pct"];
+  for (let i = 0; i < 60; i++){
+    const day = 1 + Math.floor(rnd() * 28), month = 1 + Math.floor(rnd() * 6);
+    const date = "2026-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+    const product = pick(products);
+    const units = 1 + Math.floor(rnd() * 40);
+    const unitPrice = Math.round(basePrice[product] * (0.9 + rnd() * 0.25));
+    const discount = pick([0, 0, 5, 10, 10, 15, 20]);
+    const revenue = Math.round(units * unitPrice * (1 - discount / 100));
+    const row = [date, pick(regions), product, units, unitPrice,
+                 i % 17 === 5 ? "" : revenue,                 // a few missing revenues
+                 i % 23 === 9 ? "" : pick(customers),         // a few missing customer types
+                 i % 13 === 4 ? "" : discount];               // a few missing discounts
+    lines.push(row.join(","));
+  }
+  lines.push(lines[7]); // one deliberate duplicate row, so the quality score has something to catch
+  return lines.join("\n");
+}
+
+/* ---------- input wiring ---------- */
+const drop = $("drop"), fileInput = $("file");
+drop.addEventListener("click", () => fileInput.click());
+drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") fileInput.click(); });
+["dragover", "dragenter"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+fileInput.addEventListener("change", () => { if (fileInput.files[0]) readFile(fileInput.files[0]); });
+function readFile(file){
+  const reader = new FileReader();
+  reader.onload = () => profile(String(reader.result), file.name);
+  reader.onerror = () => showError("Couldn't read that file in the browser. Please try another CSV.");
+  reader.readAsText(file);
+}
+$("sampleBtn").addEventListener("click", () => profile(sampleCSV(), "sample sales dataset (61 rows)"));
+$("pasteBtn").addEventListener("click", () => {
+  const text = $("paste").value.trim();
+  if (!text){ showError("Paste some CSV into the box first — or load the sample dataset."); return; }
+  profile(text, "pasted CSV");
+});
+let resizeTimer;
+window.addEventListener("resize", () => {
+  if (!current) return;
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    drawHistogram(current.cols[Number($("histSel").value)]);
+    drawBar(current.cols[Number($("barSel").value)]);
+  }, 150);
+});
+</script>
+</body>
+</html>
